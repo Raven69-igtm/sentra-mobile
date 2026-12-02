@@ -1,15 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:sentra/features/pjsrk/views/pjsrk_detail_laporan.dart';
 import 'package:sentra/features/report/controllers/report_controller.dart';
+import 'package:sentra/features/report/repositories/report_repository.dart';
 
 import 'pjsrk_colors.dart';
 
-/// Kartu pelacakan status laporan PJSRK.
+/// Kartu pelacakan status laporan khusus layanan PJSRK (Dinas Sosial).
 ///
-/// Memakai ulang [LaporanController.trackingReport] yang sudah ada sehingga
-/// alur, endpoint, dan data tetap sama. Tampilan dibuat lebih modern dengan
-/// input yang rapi, tombol pencarian menonjol, serta ringkasan progres status.
+/// Mengirim `scope: 'pjsrk'` ke `POST /api/track-report` agar terisolasi penuh
+/// dari laporan PPA, menampilkan jenis layanan, judul, waktu pembaruan terakhir,
+/// progress bar status PJSRK, serta tombol Lihat Detail bagi pemilik tiket.
 class PjsrkTrackingCard extends StatefulWidget {
-  const PjsrkTrackingCard({super.key});
+  /// Opsional untuk pengujian widget (mocking hasil pelacakan tanpa jaringan).
+  final Future<TrackingReportResult> Function(String kode)? onTrack;
+
+  const PjsrkTrackingCard({super.key, this.onTrack});
 
   @override
   State<PjsrkTrackingCard> createState() => _PjsrkTrackingCardState();
@@ -22,6 +28,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
 
   bool _isSearching = false;
   String _status = '';
+  TrackingReportResult? _result;
   String _error = '';
 
   @override
@@ -33,10 +40,17 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
   }
 
   Future<void> _search() async {
-    final String kode = _idController.text.trim();
+    final String kode = _idController.text.trim().toUpperCase();
     if (kode.isEmpty) {
       _showMessage('Masukkan ID laporan terlebih dahulu');
       return;
+    }
+
+    if (_idController.text != kode) {
+      _idController.value = _idController.value.copyWith(
+        text: kode,
+        selection: TextSelection.collapsed(offset: kode.length),
+      );
     }
 
     _focusNode.unfocus();
@@ -48,13 +62,36 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
     _controller.clearTrackingState();
 
     try {
-      await _controller.trackingReport(kode);
+      if (widget.onTrack != null) {
+        final result = await widget.onTrack!(kode);
+        if (!mounted) return;
+        if (result.status.trim().isNotEmpty) {
+          setState(() {
+            _status = result.status.trim();
+            _result = result;
+            _error = '';
+          });
+          return;
+        }
+        const fallback =
+            'Laporan PJSRK tidak ditemukan. Periksa kembali ID laporan Anda.';
+        setState(() {
+          _status = '';
+          _result = null;
+          _error = fallback;
+        });
+        _showMessage(fallback, isError: true);
+        return;
+      }
+
+      await _controller.trackingReport(kode, scope: 'pjsrk');
       if (!mounted) return;
 
       final String status = _controller.trackingStatus.trim();
       if (status.isNotEmpty) {
         setState(() {
           _status = status;
+          _result = _controller.trackingResult;
           _error = '';
         });
         return;
@@ -64,17 +101,21 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
       final String error =
           message.isNotEmpty
               ? message
-              : 'Laporan tidak ditemukan. Periksa kembali ID laporan Anda.';
+              : 'Laporan PJSRK tidak ditemukan. Periksa kembali ID laporan Anda.';
       setState(() {
         _status = '';
+        _result = null;
         _error = error;
       });
       _showMessage(error, isError: true);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
-      const String error = 'Gagal melacak laporan. Silakan coba lagi.';
+      final raw = e.toString().replaceFirst('Exception: ', '').trim();
+      final String error =
+          raw.isNotEmpty ? raw : 'Gagal melacak laporan. Silakan coba lagi.';
       setState(() {
         _status = '';
+        _result = null;
         _error = error;
       });
       _showMessage(error, isError: true);
@@ -90,6 +131,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
     _focusNode.unfocus();
     setState(() {
       _status = '';
+      _result = null;
       _error = '';
     });
   }
@@ -133,6 +175,13 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
           margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
       );
+  }
+
+  String _formatUpdatedAt(String? rawIso) {
+    if (rawIso == null || rawIso.trim().isEmpty) return '';
+    final parsed = DateTime.tryParse(rawIso)?.toLocal();
+    if (parsed == null) return '';
+    return DateFormat('dd MMM yyyy · HH:mm').format(parsed);
   }
 
   @override
@@ -191,7 +240,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
                     ),
                     SizedBox(height: 3),
                     Text(
-                      'Masukkan ID laporan untuk melihat perkembangan terbaru.',
+                      'Masukkan ID laporan PJSRK untuk melihat perkembangan terbaru.',
                       style: TextStyle(
                         fontFamily: 'Mulish',
                         fontSize: 12,
@@ -206,8 +255,10 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
           ),
           const SizedBox(height: 14),
           TextField(
+            key: const Key('pjsrk_tracking_input'),
             controller: _idController,
             focusNode: _focusNode,
+            textCapitalization: TextCapitalization.characters,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) {
               if (!_isSearching) _search();
@@ -215,6 +266,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
             onChanged: (_) {
               setState(() {
                 _status = '';
+                _result = null;
                 _error = '';
               });
             },
@@ -227,7 +279,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
             decoration: InputDecoration(
               filled: true,
               fillColor: const Color(0xFFF9FAFB),
-              hintText: 'Masukkan ID Laporan',
+              hintText: 'Contoh: RKN20261127001',
               hintStyle: const TextStyle(
                 fontFamily: 'Mulish',
                 fontSize: 13,
@@ -291,6 +343,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
                 color: Colors.transparent,
                 borderRadius: BorderRadius.circular(14),
                 child: InkWell(
+                  key: const Key('pjsrk_tracking_submit_button'),
                   borderRadius: BorderRadius.circular(14),
                   onTap: _isSearching ? null : _search,
                   mouseCursor: SystemMouseCursors.click,
@@ -352,6 +405,7 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
           if (_error.isNotEmpty) ...[
             const SizedBox(height: 12),
             Container(
+              key: const Key('pjsrk_tracking_error_box'),
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
@@ -403,8 +457,20 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
 
   Widget _buildStatusResult(_StatusInfo info) {
     final String? note = _statusNote(_status);
+    final String layananLabel = (_result?.layananLabel ?? '').trim();
+    final String judul = (_result?.judul ?? '').trim();
+    final String updatedText = _formatUpdatedAt(
+      _result?.updatedAt ?? _result?.createdAt,
+    );
+    final String ticketId =
+        (_result?.idLaporan.isNotEmpty == true)
+            ? _result!.idLaporan
+            : _idController.text.trim().toUpperCase();
+    final bool canOpenDetail =
+        _result != null && _result!.isOwner && _result!.laporan != null;
 
     return Container(
+      key: const Key('pjsrk_tracking_result_card'),
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -455,18 +521,18 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
                 ),
               ),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
+                constraints: const BoxConstraints(maxWidth: 126),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(190),
+                    color: Colors.white.withAlpha(210),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    _idController.text.trim(),
+                    ticketId,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -480,8 +546,86 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
               ),
             ],
           ),
+          if (layananLabel.isNotEmpty ||
+              judul.isNotEmpty ||
+              updatedText.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white.withAlpha(195),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (layananLabel.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: PjsrkColors.primaryLight,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        layananLabel,
+                        style: const TextStyle(
+                          fontFamily: 'Mulish',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: PjsrkColors.primaryDark,
+                        ),
+                      ),
+                    ),
+                  if (judul.isNotEmpty) ...[
+                    if (layananLabel.isNotEmpty) const SizedBox(height: 6),
+                    Text(
+                      judul,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontFamily: 'Mulish',
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1F2937),
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                  if (updatedText.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.schedule_rounded,
+                          size: 13,
+                          color: Color(0xFF6B7280),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Diperbarui $updatedText',
+                          style: const TextStyle(
+                            fontFamily: 'Mulish',
+                            fontSize: 11,
+                            color: Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
-          _TrackingProgress(activeStep: info.step, color: info.color),
+          _TrackingProgress(
+            activeStep: info.step,
+            color: info.color,
+            isRejected: _status.toLowerCase() == 'ditolak',
+          ),
           if (note != null) ...[
             const SizedBox(height: 12),
             Text(
@@ -494,6 +638,46 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
               ),
             ),
           ],
+          if (canOpenDetail) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              height: 40,
+              child: OutlinedButton.icon(
+                key: const Key('pjsrk_tracking_detail_button'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => DetailLaporanScreen(laporan: _result!.laporan!),
+                    ),
+                  );
+                },
+                icon: Icon(
+                  Icons.open_in_new_rounded,
+                  size: 16,
+                  color: info.color,
+                ),
+                label: Text(
+                  'Lihat Detail Laporan',
+                  style: TextStyle(
+                    fontFamily: 'Mulish',
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: info.color,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  side: BorderSide(color: info.color.withAlpha(90)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -501,10 +685,8 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
 
   String? _statusNote(String status) {
     switch (status.toLowerCase()) {
-      case 'dirujuk':
-        return 'Laporan Anda telah diteruskan ke instansi terkait untuk ditindaklanjuti.';
       case 'ditolak':
-        return 'Laporan Anda belum dapat diproses. Silakan periksa detail laporan pada riwayat.';
+        return 'Laporan Anda belum dapat diproses oleh Dinas Sosial. Periksa detail laporan pada riwayat untuk informasi lebih lanjut.';
       default:
         return null;
     }
@@ -544,14 +726,6 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
           icon: Icons.check_circle_outline_rounded,
           step: 3,
         );
-      case 'dirujuk':
-        return const _StatusInfo(
-          label: 'Dirujuk',
-          color: Color(0xFF6C4AB6),
-          background: Color(0xFFF1EDFA),
-          icon: Icons.forward_to_inbox_rounded,
-          step: 2,
-        );
       case 'ditolak':
         return const _StatusInfo(
           label: 'Ditolak',
@@ -575,22 +749,26 @@ class _PjsrkTrackingCardState extends State<PjsrkTrackingCard> {
 class _TrackingProgress extends StatelessWidget {
   final int activeStep;
   final Color color;
+  final bool isRejected;
 
-  const _TrackingProgress({required this.activeStep, required this.color});
+  const _TrackingProgress({
+    required this.activeStep,
+    required this.color,
+    this.isRejected = false,
+  });
 
-  static const List<String> _labels = [
-    'Dikirim',
-    'Diterima',
-    'Diproses',
-    'Selesai',
-  ];
+  List<String> get _labels =>
+      isRejected
+          ? const ['Dikirim', 'Diterima', 'Ditolak']
+          : const ['Dikirim', 'Diterima', 'Diproses', 'Selesai'];
 
   @override
   Widget build(BuildContext context) {
+    final labels = _labels;
     return Column(
       children: [
         Row(
-          children: List.generate(_labels.length * 2 - 1, (index) {
+          children: List.generate(labels.length * 2 - 1, (index) {
             if (index.isOdd) {
               final int leftStep = (index - 1) ~/ 2;
               final bool isFilled = leftStep < activeStep;
@@ -656,18 +834,18 @@ class _TrackingProgress extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Row(
-          children: List.generate(_labels.length, (index) {
+          children: List.generate(labels.length, (index) {
             final bool isReached = index <= activeStep;
             return Expanded(
               child: Align(
                 alignment:
                     index == 0
                         ? Alignment.centerLeft
-                        : index == _labels.length - 1
+                        : index == labels.length - 1
                         ? Alignment.centerRight
                         : Alignment.center,
                 child: Text(
-                  _labels[index],
+                  labels[index],
                   style: TextStyle(
                     fontFamily: 'Mulish',
                     fontSize: 10.5,

@@ -1,7 +1,9 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:sentra/core/network/api_client.dart';
 import 'package:sentra/core/theme/app_colors.dart';
 import 'package:sentra/core/theme/app_spacing.dart';
 import 'package:sentra/core/theme/app_typography.dart';
@@ -15,8 +17,14 @@ import 'package:sentra/features/auth/controllers/login_controller.dart';
 import 'package:sentra/features/auth/controllers/register_controller.dart';
 import 'package:sentra/features/auth/controllers/user_provider.dart';
 import 'package:sentra/features/auth/models/user_model.dart';
+import 'package:sentra/features/auth/repositories/login_repository.dart';
 import 'package:sentra/features/auth/services/auth_session.dart';
+import 'package:sentra/features/auth/services/google_auth_service.dart';
+import 'package:sentra/features/auth/views/forgot_password_email_screen.dart';
 import 'package:sentra/features/auth/views/ganti_nomor_screen.dart';
+import 'package:sentra/features/auth/views/verify_email_otp_screen.dart';
+import 'package:sentra/features/auth/views/widgets/google_logo_icon.dart';
+import 'package:sentra/features/auth/views/widgets/password_strength_indicator.dart';
 import 'package:sentra/features/dashboard/views/home_screen.dart';
 import 'package:sentra/features/notification/repositories/notif_repository.dart';
 
@@ -29,12 +37,15 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   final RegisterController repository = RegisterController();
+  final GoogleAuthService _googleAuthService = GoogleAuthService();
   int selectedIndex = 0;
   bool isLoading = false;
+  bool isGoogleLoading = false;
   bool isRegistering = false;
   String? selectedValue;
   String? selectedGender;
   bool _genderSubmittedError = false;
+  GooglePrefillData? _googlePrefill;
 
   // Masuk controllers
   final TextEditingController nomorController = TextEditingController();
@@ -42,6 +53,7 @@ class _LoginPageState extends State<LoginPage> {
 
   // Daftar controllers
   final TextEditingController regisnomor = TextEditingController();
+  final TextEditingController regisemail = TextEditingController();
   final TextEditingController regispassword = TextEditingController();
   final TextEditingController regispasswordkonfirm = TextEditingController();
   final TextEditingController regisnama = TextEditingController();
@@ -56,6 +68,7 @@ class _LoginPageState extends State<LoginPage> {
     nomorController.dispose();
     passwordController.dispose();
     regisnomor.dispose();
+    regisemail.dispose();
     regispassword.dispose();
     regispasswordkonfirm.dispose();
     regisnama.dispose();
@@ -64,34 +77,10 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _handleSignIn() async {
-    if (!(_signInFormKey.currentState?.validate() ?? false)) return;
-
-    setState(() => isLoading = true);
-
-    final loginController = Provider.of<LoginController>(
-      context,
-      listen: false,
-    );
-    final bool success = await loginController.login(
-      nomorController.text.trim(),
-      passwordController.text,
-    );
-
-    if (!mounted) return;
-    setState(() => isLoading = false);
-
-    if (!success) {
-      SentraSnackbar.show(
-        loginController.errorMessage ??
-            'Gagal masuk. Periksa nomor telepon dan kata sandi Anda.',
-        context: context,
-        type: SentraSnackbarType.error,
-      );
-      return;
-    }
-
-    final UserModel activeUser = loginController.user!;
+  Future<void> _completeAuthenticatedSession(
+    UserModel activeUser, {
+    String? customWelcomeMessage,
+  }) async {
     Provider.of<UserProvider>(context, listen: false).setUser(activeUser);
 
     try {
@@ -105,7 +94,8 @@ class _LoginPageState extends State<LoginPage> {
     if (!mounted) return;
 
     SentraSnackbar.show(
-      'Berhasil masuk. Selamat datang, ${activeUser.nama}.',
+      customWelcomeMessage ??
+          'Berhasil masuk. Selamat datang, ${activeUser.nama}.',
       context: context,
       type: SentraSnackbarType.success,
     );
@@ -116,6 +106,260 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  Future<void> _handleSignIn() async {
+    if (!(_signInFormKey.currentState?.validate() ?? false)) return;
+
+    setState(() => isLoading = true);
+
+    final loginController = Provider.of<LoginController>(
+      context,
+      listen: false,
+    );
+    final bool success = await loginController.login(
+      LoginRepository.normalizeIdentifier(nomorController.text),
+      passwordController.text,
+    );
+
+    if (!mounted) return;
+    setState(() => isLoading = false);
+
+    if (!success) {
+      if (loginController.errorCode == 'EMAIL_NOT_VERIFIED' &&
+          loginController.unverifiedEmail != null &&
+          loginController.unverifiedEmail!.isNotEmpty) {
+        SentraSnackbar.show(
+          loginController.errorMessage ??
+              'Email Anda belum diverifikasi. Silakan masukkan kode OTP.',
+          context: context,
+          type: SentraSnackbarType.warning,
+        );
+        final verifiedUser = await Navigator.push<UserModel>(
+          context,
+          MaterialPageRoute(
+            builder:
+                (_) => VerifyEmailOtpScreen(
+                  email: loginController.unverifiedEmail!,
+                  autoSendOnOpen: false,
+                ),
+          ),
+        );
+        if (!mounted || verifiedUser == null) return;
+        await _completeAuthenticatedSession(verifiedUser);
+        return;
+      }
+
+      SentraSnackbar.show(
+        loginController.errorMessage ??
+            'Gagal masuk. Periksa nomor telepon/email dan kata sandi Anda.',
+        context: context,
+        type: SentraSnackbarType.error,
+      );
+      return;
+    }
+
+    await _completeAuthenticatedSession(loginController.user!);
+  }
+
+  Future<void> _showUnregisteredGoogleDialog(GooglePrefillData prefill) async {
+    final bool? proceedRegister = await showDialog<bool>(
+      context: context,
+      builder: (ctx) {
+        return Dialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppSpacing.radiusXl),
+          ),
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 58,
+                  height: 58,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primarySoft,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.person_add_alt_1_rounded,
+                    color: AppColors.primary,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const Text(
+                  'Akun Google Belum Terdaftar',
+                  style: AppTypography.title,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Email ${prefill.email} belum terdaftar di SENTRA. Silakan lengkapi pendaftaran terlebih dahulu agar akun Anda aktif.',
+                  textAlign: TextAlign.center,
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.textSecondary,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                SentraButton.primary(
+                  label: 'Lanjut Daftar Sekarang',
+                  gradient: AppColors.headerCurvedGradient,
+                  onPressed: () => Navigator.pop(ctx, true),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                SentraButton.outlined(
+                  label: 'Batal',
+                  onPressed: () => Navigator.pop(ctx, false),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (proceedRegister == true && mounted) {
+      _applyGooglePrefillToRegister(prefill);
+    }
+  }
+
+  void _applyGooglePrefillToRegister(GooglePrefillData prefill) {
+    setState(() {
+      _googlePrefill = prefill;
+      regisnama.text = prefill.nama;
+      regisemail.text = prefill.email;
+      selectedIndex = 1;
+    });
+    SentraSnackbar.show(
+      'Data Google terverifikasi. Lengkapi data lainnya lalu tekan Daftar.',
+      context: context,
+      type: SentraSnackbarType.success,
+    );
+  }
+
+  Future<void> _handleGoogleSignIn({bool fromRegisterTab = false}) async {
+    if (isGoogleLoading || isLoading || isRegistering) return;
+    setState(() => isGoogleLoading = true);
+
+    try {
+      final tokens = await _googleAuthService.signIn();
+      if (!mounted) return;
+      if (tokens == null) {
+        setState(() => isGoogleLoading = false);
+        return;
+      }
+      if (!tokens.isValid) {
+        setState(() => isGoogleLoading = false);
+        SentraSnackbar.show(
+          'Token Google tidak diterima. Silakan coba lagi.',
+          context: context,
+          type: SentraSnackbarType.error,
+        );
+        return;
+      }
+
+      final loginController = Provider.of<LoginController>(
+        context,
+        listen: false,
+      );
+      final bool success = await loginController.loginWithGoogle(
+        accessToken: tokens.accessToken,
+        idToken: tokens.idToken,
+      );
+
+      if (!mounted) return;
+      setState(() => isGoogleLoading = false);
+
+      if (!success || loginController.user == null) {
+        if (loginController.errorCode == 'ACCOUNT_NOT_REGISTERED' &&
+            loginController.googlePrefill != null) {
+          await _googleAuthService.signOut();
+          if (!mounted) return;
+          final prefill = loginController.googlePrefill!;
+          if (fromRegisterTab) {
+            _applyGooglePrefillToRegister(prefill);
+          } else {
+            await _showUnregisteredGoogleDialog(prefill);
+          }
+          return;
+        }
+
+        SentraSnackbar.show(
+          loginController.errorMessage ?? 'Login Google gagal. Silakan coba lagi.',
+          context: context,
+          type: SentraSnackbarType.error,
+        );
+        return;
+      }
+
+      final UserModel activeUser = loginController.user!;
+      final String welcomeMsg =
+          (activeUser.notelp == null || activeUser.notelp!.isEmpty)
+              ? 'Berhasil masuk sebagai ${activeUser.nama}. Anda dapat melengkapi nomor telepon di menu Profil.'
+              : 'Berhasil masuk. Selamat datang, ${activeUser.nama}.';
+      await _completeAuthenticatedSession(
+        activeUser,
+        customWelcomeMessage: welcomeMsg,
+      );
+    } on GoogleAuthConfigException catch (e) {
+      if (!mounted) return;
+      setState(() => isGoogleLoading = false);
+      SentraSnackbar.show(
+        e.message,
+        context: context,
+        type: SentraSnackbarType.warning,
+      );
+    } catch (e) {
+      debugPrint('Google Sign-In error: $e');
+      if (!mounted) return;
+      setState(() => isGoogleLoading = false);
+
+      final err = e.toString();
+      if (err.contains('popup_closed') ||
+          err.contains('sign_in_canceled') ||
+          err.contains('ApiException: 12501')) {
+        return;
+      }
+
+      String message =
+          'Gagal terhubung ke layanan Google. Periksa koneksi dan konfigurasi OAuth.';
+      final apiCodeMatch = RegExp(r'ApiException:\s*(\d+)').firstMatch(err);
+      final apiCode = apiCodeMatch?.group(1);
+
+      if (err.contains('people.googleapis.com') ||
+          err.contains('People API')) {
+        message =
+            'Google People API belum diaktifkan di Google Cloud Console project SENTRA.';
+      } else if (err.contains('access_denied')) {
+        message =
+            'Akses ditolak. Pastikan email Gmail Anda sudah ditambahkan di Test users Google Cloud.';
+      } else if (apiCode == '10') {
+        message =
+            'Konfigurasi OAuth Android tidak cocok (Error 10). Pastikan Package Name & SHA-1 APK sudah terdaftar di Google Cloud Console.';
+      } else if (apiCode == '12500') {
+        message =
+            'Login Google ditolak oleh konfigurasi OAuth (Error 12500). Periksa OAuth Consent Screen & SHA-1 project Google Cloud.';
+      } else if (apiCode == '7' || err.contains('network_error')) {
+        message =
+            'Koneksi ke Google Play Services gagal (Error 7). Periksa koneksi internet perangkat Anda.';
+      } else if (apiCode != null) {
+        message =
+            'Login Google gagal (Error $apiCode). Periksa konfigurasi OAuth Android & koneksi internet.';
+      } else if (kDebugMode) {
+        final shortErr = err.length > 140 ? '${err.substring(0, 140)}...' : err;
+        message = 'Gagal login Google: $shortErr';
+      }
+
+      SentraSnackbar.show(
+        message,
+        context: context,
+        type: SentraSnackbarType.error,
+      );
+    }
+  }
+
   Future<void> _handleSignUp() async {
     final formValid = _signUpFormKey.currentState?.validate() ?? false;
     if (selectedGender == null) {
@@ -123,7 +367,8 @@ class _LoginPageState extends State<LoginPage> {
     }
     if (!formValid || selectedGender == null) return;
 
-    if (regispassword.text != regispasswordkonfirm.text) {
+    final bool isGoogleRegister = _googlePrefill != null;
+    if (!isGoogleRegister && regispassword.text != regispasswordkonfirm.text) {
       SentraSnackbar.show(
         'Konfirmasi kata sandi tidak cocok.',
         context: context,
@@ -139,11 +384,13 @@ class _LoginPageState extends State<LoginPage> {
     final result = await repository.register(
       phone,
       regisnama.text.trim(),
-      regispassword.text,
+      isGoogleRegister ? null : regispassword.text,
       selectedValue ?? '',
       regisanswer.text.trim(),
       selectedGender ?? 'Pria',
       regisalamat.text.trim(),
+      email: regisemail.text.trim(),
+      googleRegisterToken: _googlePrefill?.googleRegisterToken,
     );
 
     if (!mounted) return;
@@ -158,6 +405,45 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
+    // Pendaftaran via pra-isi Google langsung terverifikasi & menerbitkan token Sanctum.
+    if (result.user != null) {
+      setState(() => _googlePrefill = null);
+      await _completeAuthenticatedSession(
+        result.user!,
+        customWelcomeMessage: result.message,
+      );
+      return;
+    }
+
+    // Pendaftaran manual dengan Gmail: arahkan ke layar verifikasi OTP 6 digit.
+    if (result.requiresEmailVerification &&
+        result.email != null &&
+        result.email!.isNotEmpty) {
+      SentraSnackbar.show(
+        result.message,
+        context: context,
+        type: SentraSnackbarType.success,
+      );
+      final verifiedUser = await Navigator.push<UserModel>(
+        context,
+        MaterialPageRoute(
+          builder:
+              (_) => VerifyEmailOtpScreen(
+                email: result.email!,
+                initialExpiresInSeconds: result.expiresInSeconds,
+              ),
+        ),
+      );
+      if (!mounted) return;
+      if (verifiedUser != null) {
+        await _completeAuthenticatedSession(verifiedUser);
+        return;
+      }
+      nomorController.text = result.email!;
+      setState(() => selectedIndex = 0);
+      return;
+    }
+
     SentraSnackbar.show(
       result.message,
       context: context,
@@ -165,6 +451,111 @@ class _LoginPageState extends State<LoginPage> {
     );
     nomorController.text = phone;
     setState(() => selectedIndex = 0);
+  }
+
+  Future<void> _showServerUrlDialog() async {
+    final controller = TextEditingController(text: ApiClient.apiOrigin);
+    String? errorText;
+
+    final result = await showDialog<String?>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+              ),
+              title: const Text(
+                'Pengaturan URL Server',
+                style: AppTypography.title,
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Ubah alamat server API SENTRA tanpa perlu build ulang APK (contoh: https://sentra.abiyyuza.my.id atau link trycloudflare.com).',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: controller,
+                    keyboardType: TextInputType.url,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: 'URL Server',
+                      hintText: 'https://sentra.abiyyuza.my.id',
+                      errorText: errorText,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Bawaan build: ${ApiClient.defaultApiOrigin}',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+              actions: [
+                if (ApiClient.hasRuntimeOrigin)
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, '__RESET__'),
+                    child: const Text('Reset Bawaan'),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, null),
+                  child: const Text('Batal'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final normalized = ApiClient.normalizeOriginInput(
+                      controller.text,
+                    );
+                    if (normalized == null) {
+                      setDialogState(() {
+                        errorText = 'Masukkan URL http:// atau https:// yang valid';
+                      });
+                      return;
+                    }
+                    Navigator.pop(ctx, normalized);
+                  },
+                  child: const Text('Simpan'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    controller.dispose();
+    if (result == null || !mounted) return;
+
+    if (result == '__RESET__') {
+      await ApiClient.setRuntimeOrigin(null);
+      if (!mounted) return;
+      SentraSnackbar.show(
+        'URL server dikembalikan ke bawaan: ${ApiClient.apiOrigin}',
+        context: context,
+        type: SentraSnackbarType.success,
+      );
+      return;
+    }
+
+    await ApiClient.setRuntimeOrigin(result);
+    if (!mounted) return;
+    SentraSnackbar.show(
+      'URL server diperbarui ke: ${ApiClient.apiOrigin}',
+      context: context,
+      type: SentraSnackbarType.success,
+    );
   }
 
   @override
@@ -197,11 +588,17 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           child: Column(
                             children: [
-                              Image.asset(
-                                'assets/logo/Image.png',
-                                width: 82,
-                                height: 62,
-                                fit: BoxFit.contain,
+                              GestureDetector(
+                                onLongPress: () {
+                                  HapticFeedback.mediumImpact();
+                                  _showServerUrlDialog();
+                                },
+                                child: Image.asset(
+                                  'assets/logo/Image.png',
+                                  width: 82,
+                                  height: 62,
+                                  fit: BoxFit.contain,
+                                ),
                               ),
                               const SizedBox(height: AppSpacing.md),
                               Text(
@@ -216,7 +613,7 @@ class _LoginPageState extends State<LoginPage> {
                               const SizedBox(height: AppSpacing.xs),
                               Text(
                                 selectedIndex == 0
-                                    ? 'Gunakan nomor telepon dan kata sandi Anda'
+                                    ? 'Gunakan nomor telepon, email, atau akun Google Anda'
                                     : 'Lengkapi data diri untuk mulai melapor dan berkonsultasi',
                                 textAlign: TextAlign.center,
                                 style: AppTypography.caption.copyWith(
@@ -369,19 +766,25 @@ class _LoginPageState extends State<LoginPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SentraTextField(
-            label: 'Nomor Telepon',
-            hintText: 'Contoh: 081234567890',
+            key: const Key('login_identifier_field'),
+            label: 'Nomor Telepon atau Email',
+            hintText: 'Contoh: 081234567890 atau nama@gmail.com',
             controller: nomorController,
-            keyboardType: TextInputType.phone,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            prefixIcon: Icons.phone_outlined,
+            keyboardType: TextInputType.emailAddress,
+            prefixIcon: Icons.person_outline_rounded,
             useGradientIcon: true,
             validator: (value) {
-              if (value == null || value.trim().isEmpty) {
-                return 'Nomor telepon tidak boleh kosong';
+              final raw = value?.trim() ?? '';
+              if (raw.isEmpty) {
+                return 'Nomor telepon atau email tidak boleh kosong';
               }
-              if (!RegExp(r'^0[0-9]{9,12}$').hasMatch(value.trim())) {
-                return 'Nomor harus 10–13 digit dan diawali angka 0';
+              final normalized = LoginRepository.normalizeIdentifier(raw);
+              final isPhone = RegExp(r'^0[0-9]{9,12}$').hasMatch(normalized);
+              final isEmail = RegExp(
+                r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,6}$',
+              ).hasMatch(normalized);
+              if (!isPhone && !isEmail) {
+                return 'Masukkan nomor HP (08... / +628..., 10–13 digit) atau format email yang valid';
               }
               return null;
             },
@@ -405,30 +808,75 @@ class _LoginPageState extends State<LoginPage> {
             },
           ),
           const SizedBox(height: AppSpacing.sm),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const GantiNomorScreen()),
-                );
-              },
-              child: Text(
-                'Lupa / Ganti Nomor?',
-                style: AppTypography.bodyStrong.copyWith(
-                  fontSize: 13,
-                  color: AppColors.primary,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const GantiNomorScreen(),
+                    ),
+                  );
+                },
+                child: Text(
+                  'Ganti Nomor?',
+                  style: AppTypography.bodyStrong.copyWith(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
                 ),
               ),
-            ),
+              TextButton(
+                key: const Key('login_forgot_password_button'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ForgotPasswordEmailScreen(),
+                    ),
+                  );
+                },
+                child: Text(
+                  'Lupa Kata Sandi?',
+                  style: AppTypography.bodyStrong.copyWith(
+                    fontSize: 13,
+                    color: AppColors.primary,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: AppSpacing.lg),
+          const SizedBox(height: AppSpacing.md),
           SentraButton.primary(
             label: 'Masuk',
             isLoading: isLoading,
             gradient: AppColors.headerCurvedGradient,
             onPressed: _handleSignIn,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              const Expanded(child: Divider(color: AppColors.border)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: Text(
+                  'atau',
+                  style: AppTypography.caption.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+              ),
+              const Expanded(child: Divider(color: AppColors.border)),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          GoogleAuthButton(
+            key: const Key('login_google_button'),
+            label: 'Masuk dengan Google',
+            isLoading: isGoogleLoading,
+            onPressed: isLoading ? null : _handleGoogleSignIn,
           ),
         ],
       ),
@@ -436,11 +884,101 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _buildSignUpForm() {
+    final bool hasGooglePrefill = _googlePrefill != null;
+
     return Form(
       key: _signUpFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (hasGooglePrefill)
+            Container(
+              key: const Key('register_google_prefill_banner'),
+              margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.primarySoft,
+                borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: AppColors.primary,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Email Google Terverifikasi',
+                          style: AppTypography.label.copyWith(
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          _googlePrefill!.email,
+                          style: AppTypography.caption.copyWith(
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Tanpa perlu kata sandi sekarang — dapat diatur kapan saja di Profil.',
+                          style: AppTypography.caption.copyWith(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        _googlePrefill = null;
+                        regisemail.clear();
+                      });
+                    },
+                    child: const Text('Ganti'),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            GoogleAuthButton(
+              key: const Key('register_google_prefill_button'),
+              label: 'Daftar dengan Google',
+              isLoading: isGoogleLoading,
+              onPressed:
+                  isRegistering
+                      ? null
+                      : () => _handleGoogleSignIn(fromRegisterTab: true),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Row(
+              children: [
+                const Expanded(child: Divider(color: AppColors.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                  child: Text(
+                    'atau lengkapi manual',
+                    style: AppTypography.caption.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+                const Expanded(child: Divider(color: AppColors.border)),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
           SentraTextField(
             label: 'Nama Lengkap',
             hintText: 'Masukkan nama lengkap Anda',
@@ -457,40 +995,71 @@ class _LoginPageState extends State<LoginPage> {
           ),
           const SizedBox(height: AppSpacing.lg),
           SentraTextField(
-            label: 'Kata Sandi',
-            hintText: 'Minimal 8 karakter',
-            controller: regispassword,
-            obscureText: true,
-            prefixIcon: Icons.lock_outline_rounded,
+            key: const Key('register_email_field'),
+            label: 'Email (Gmail)',
+            hintText: 'Contoh: nama@gmail.com',
+            controller: regisemail,
+            readOnly: hasGooglePrefill,
+            helperText:
+                hasGooglePrefill
+                    ? 'Email sudah diverifikasi oleh Google.'
+                    : 'Kode OTP aktivasi akan dikirim ke email ini.',
+            keyboardType: TextInputType.emailAddress,
+            prefixIcon: Icons.email_outlined,
             useGradientIcon: true,
             validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Kata sandi tidak boleh kosong';
+              final email = value?.trim() ?? '';
+              if (email.isEmpty) {
+                return 'Email tidak boleh kosong';
               }
-              if (value.length < 8) {
-                return 'Kata sandi minimal 8 karakter';
+              if (!RegExp(r'^[\w\.\-]+@([\w\-]+\.)+[\w\-]{2,6}$')
+                  .hasMatch(email)) {
+                return 'Format email tidak valid';
               }
               return null;
             },
           ),
-          const SizedBox(height: AppSpacing.lg),
-          SentraTextField(
-            label: 'Konfirmasi Kata Sandi',
-            hintText: 'Ulangi kata sandi Anda',
-            controller: regispasswordkonfirm,
-            obscureText: true,
-            prefixIcon: Icons.lock_outline_rounded,
-            useGradientIcon: true,
-            validator: (value) {
-              if (value == null || value.isEmpty) {
-                return 'Konfirmasi kata sandi tidak boleh kosong';
-              }
-              if (value != regispassword.text) {
-                return 'Kata sandi tidak cocok';
-              }
-              return null;
-            },
-          ),
+          if (!hasGooglePrefill) ...[
+            const SizedBox(height: AppSpacing.lg),
+            SentraTextField(
+              key: const Key('register_password_field'),
+              label: 'Kata Sandi',
+              hintText: 'Min. 8 karakter (huruf & angka)',
+              controller: regispassword,
+              obscureText: true,
+              prefixIcon: Icons.lock_outline_rounded,
+              useGradientIcon: true,
+              onChanged: (_) => setState(() {}),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Kata sandi tidak boleh kosong';
+                }
+                if (!PasswordStrengthIndicator.meetsMinimumPolicy(value)) {
+                  return 'Kata sandi minimal 8 karakter dengan kombinasi huruf dan angka';
+                }
+                return null;
+              },
+            ),
+            PasswordStrengthIndicator(password: regispassword.text),
+            const SizedBox(height: AppSpacing.lg),
+            SentraTextField(
+              label: 'Konfirmasi Kata Sandi',
+              hintText: 'Ulangi kata sandi Anda',
+              controller: regispasswordkonfirm,
+              obscureText: true,
+              prefixIcon: Icons.lock_outline_rounded,
+              useGradientIcon: true,
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Konfirmasi kata sandi tidak boleh kosong';
+                }
+                if (value != regispassword.text) {
+                  return 'Kata sandi tidak cocok';
+                }
+                return null;
+              },
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           SentraTextField(
             label: 'Nomor Telepon',

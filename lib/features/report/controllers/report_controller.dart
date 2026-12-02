@@ -24,6 +24,7 @@ class LaporanController extends ChangeNotifier {
   List<LaporanModel> _laporanByCategoryList = <LaporanModel>[];
   StatistikModel _statistik = StatistikModel();
   String _trackingStatus = '';
+  TrackingReportResult? _trackingResult;
   bool _isLoading = false;
   String _errorMessage = '';
 
@@ -35,6 +36,7 @@ class LaporanController extends ChangeNotifier {
   List<LaporanModel> get laporanByCategoryList => _laporanByCategoryList;
   StatistikModel get statistik => _statistik;
   String get trackingStatus => _trackingStatus;
+  TrackingReportResult? get trackingResult => _trackingResult;
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
 
@@ -44,6 +46,7 @@ class LaporanController extends ChangeNotifier {
 
   void clearTrackingState() {
     _trackingStatus = '';
+    _trackingResult = null;
     _errorMessage = '';
     notifyListeners();
   }
@@ -54,6 +57,7 @@ class LaporanController extends ChangeNotifier {
     _laporanByCategoryList = <LaporanModel>[];
     _statistik = StatistikModel();
     _trackingStatus = '';
+    _trackingResult = null;
     _isLoading = false;
     _errorMessage = '';
     _detailLoading = false;
@@ -249,19 +253,24 @@ class LaporanController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> trackingReport(String trackingCode) async {
+  Future<void> trackingReport(String trackingCode, {String? scope}) async {
     try {
       _isLoading = true;
       _errorMessage = '';
       _trackingStatus = '';
+      _trackingResult = null;
       notifyListeners();
 
-      final result = await _laporanRepo.trackingReport(trackingCode);
+      final result = await _laporanRepo.trackingReport(
+        trackingCode,
+        scope: scope,
+      );
 
-      if (result.isNotEmpty) {
-        _trackingStatus = result;
+      if (result.status.isNotEmpty) {
+        _trackingResult = result;
+        _trackingStatus = result.status;
       } else {
-        _errorMessage = 'Tracking report kosong atau tidak ditemukan.';
+        _errorMessage = 'Laporan tidak ditemukan. Periksa kembali ID laporan Anda.';
       }
     } on ApiException catch (e) {
       _errorMessage = e.message;

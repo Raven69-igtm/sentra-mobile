@@ -36,7 +36,7 @@ class _TrackingLaporanState extends State<TrackingLaporan> {
     _searchFocusNode.unfocus();
 
     try {
-      await laporanController.trackingReport(kode);
+      await laporanController.trackingReport(kode.toUpperCase(), scope: 'ppa');
 
       if (laporanController.trackingStatus.isNotEmpty) {
         if (laporanController.trackingStatus == "dirujuk") {
