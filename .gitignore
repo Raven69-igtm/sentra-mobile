@@ -51,6 +51,10 @@ lib/firebase_options.dart
 
 # Environment variables
 .env*
+!.env.example
+
+# Android Gradle build outputs
+/android/build/
 
 # Android signing
 *.jks
@@ -61,3 +65,7 @@ key.properties
 
 # Backup lokal sementara (bukan bagian project)
 .local-backup/
+
+#promotion video
+/promo-video/
+

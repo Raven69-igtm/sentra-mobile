@@ -839,6 +839,103 @@ class _HistoryPageState extends State<HistoryPage> {
       ]);
     }
 
+    // Informasi Rujukan Section (permanen tampil walau status sudah Selesai)
+    final dynamic rujukanRaw = laporan['rujukan'];
+    if (rujukanRaw is List && rujukanRaw.isNotEmpty) {
+      final List<Widget> rujukanWidgets = [];
+      for (var i = 0; i < rujukanRaw.length; i++) {
+        final dynamic item = rujukanRaw[i];
+        if (item is! Map) continue;
+        final map = Map<String, dynamic>.from(item);
+        final String instansi = map['instansi_tujuan']?.toString() ?? '-';
+        final String layanan = map['jenis_layanan']?.toString() ?? '-';
+        final String pesan = map['pesan_pelapor']?.toString().trim() ?? '';
+        final String rawDate = map['dirujuk_at']?.toString() ?? '';
+        final DateTime? parsedDate = DateTime.tryParse(rawDate);
+        final String waktu =
+            parsedDate != null
+                ? '${DateFormat('dd MMM yyyy, HH:mm').format(parsedDate.toLocal())} WIB'
+                : (rawDate.isNotEmpty ? rawDate : '-');
+
+        rujukanWidgets.add(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Rujukan #${rujukanRaw.length - i}',
+                style: TextStyle(
+                  fontFamily: 'Mulish',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.indigo.shade700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                instansi,
+                style: const TextStyle(
+                  fontFamily: 'Mulish',
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.black87,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Layanan: $layanan',
+                style: TextStyle(
+                  fontFamily: 'Mulish',
+                  fontSize: 13,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                'Waktu: $waktu',
+                style: TextStyle(
+                  fontFamily: 'Mulish',
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+              if (pesan.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.indigo.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    pesan,
+                    style: const TextStyle(
+                      fontFamily: 'Mulish',
+                      fontSize: 13,
+                      color: Colors.black87,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      }
+
+      if (rujukanWidgets.isNotEmpty) {
+        sections.addAll([
+          const SizedBox(height: 16),
+          _buildSectionAnakCard(
+            title: 'Informasi Rujukan',
+            icon: Icons.forward_to_inbox_rounded,
+            iconColor: Colors.indigo,
+            children: rujukanWidgets,
+          ),
+        ]);
+      }
+    }
+
     return sections;
   }
 

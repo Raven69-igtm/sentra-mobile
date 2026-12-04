@@ -2,8 +2,17 @@ class Endpoints {
   // Autentikasi & Akun
   static const String currentUser = "/user";
   static const String login = "/auth/login";
+  static const String logout = "/auth/logout";
+  static const String logoutAll = "/auth/logout-all";
+  static const String googleLogin = "/auth/google";
+  static const String googleLink = "/auth/google/link";
+  static const String forgotPasswordEmail = "/auth/forgot-password/email";
+  static const String verifyPasswordOtp = "/auth/forgot-password/verify-otp";
+  static const String resetPasswordEmail = "/auth/forgot-password/reset";
   static const String biometric = "/auth/biometric";
   static const String register = "/auth/register";
+  static const String registerVerifyEmail = "/auth/register/verify-email";
+  static const String registerResendOtp = "/auth/register/resend-otp";
   static const String editProfile = "/auth/edit";
   static const String deleteAccount = "/auth/delete";
   static const String updatenomor = "/auth/updatenomor";

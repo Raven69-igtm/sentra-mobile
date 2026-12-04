@@ -144,7 +144,7 @@ class _AddressAutocompleteCustomState extends State<AddressAutocompleteCustom> {
   @override
   void dispose() {
     _internalController.dispose();
-    _dio.close();
+    // Jangan menutup _dio karena ApiClient.externalDio adalah singleton bersama.
     _debounce?.cancel();
     super.dispose();
   }
@@ -403,7 +403,7 @@ class _AddressAutocompleteEnhancedState
   @override
   void dispose() {
     _internalController.dispose();
-    _dio.close();
+    // Jangan menutup _dio karena ApiClient.externalDio adalah singleton bersama.
     _debounce?.cancel();
     super.dispose();
   }
@@ -721,7 +721,7 @@ class _AddressAutocompleteCompactState extends State<AddressAutocompleteCompact>
   @override
   void dispose() {
     _internalController.dispose();
-    _dio.close();
+    // Jangan menutup _dio karena ApiClient.externalDio adalah singleton bersama.
     _debounce?.cancel();
     super.dispose();
   }
@@ -967,6 +967,7 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
   bool _isLoading = false;
   bool _noResults = false;
   Timer? _debounce;
+  Completer<List<Address>>? _pendingCompleter;
   bool _localIsEditing = false;
 
   @override
@@ -987,6 +988,18 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
     _localIsEditing = widget.isEditing ?? _localIsEditing;
   }
 
+  @override
+  void didUpdateWidget(covariant AddressAutocompleteStandard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != null &&
+        _internalController.text != widget.controller!.text) {
+      _internalController.text = widget.controller!.text;
+    }
+    if (widget.isEditing != oldWidget.isEditing && widget.isEditing != null) {
+      _localIsEditing = widget.isEditing!;
+    }
+  }
+
   bool _showErrorStyle() {
     final isEditing = widget.isEditing ?? _localIsEditing;
     if (!isEditing) return false;
@@ -994,54 +1007,81 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
     return false;
   }
 
+  String _readMapboxToken() {
+    try {
+      return (dotenv.env['MAPBOX_ACCESS_TOKEN'] ?? '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
   Future<List<Address>> _fetchSuggestions(String query) async {
-    if (query.isEmpty || !(widget.isEditing ?? _localIsEditing)) {
-      setState(() {
-        _suggestions = [];
-        _isLoading = false;
-        _noResults = false;
-      });
+    final trimmed = query.trim();
+    if (trimmed.length < 2 || !(widget.isEditing ?? _localIsEditing)) {
+      if (mounted) {
+        setState(() {
+          _suggestions = [];
+          _isLoading = false;
+          _noResults = false;
+        });
+      }
       return [];
     }
 
-    setState(() {
-      _isLoading = true;
-      _noResults = false;
-    });
+    final token = _readMapboxToken();
+    if (token.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _suggestions = [];
+          _isLoading = false;
+          _noResults = false;
+        });
+      }
+      return [];
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _noResults = false;
+      });
+    }
 
     final String baseUrl = 'https://api.mapbox.com/geocoding/v5/mapbox.places';
     try {
-      final encodedQuery = Uri.encodeComponent(query);
-      print('Query: $encodedQuery'); 
+      final encodedQuery = Uri.encodeComponent(trimmed);
       final response = await _dio.get(
         '$baseUrl/$encodedQuery.json',
         queryParameters: {
-          'access_token': dotenv.env['MAPBOX_ACCESS_TOKEN'] ?? '',
+          'access_token': token,
           'country': 'id',
           'types': 'address,place,locality,neighborhood',
           'autocomplete': true,
         },
       );
 
+      if (!mounted) return [];
+
       if (response.statusCode == 200) {
         final data = response.data;
-        print('API Response: $data'); // Debugging
-        if (data['features'] != null && data['features'].isNotEmpty) {
+        if (data is Map &&
+            data['features'] is List &&
+            (data['features'] as List).isNotEmpty) {
           final features = data['features'] as List;
-          final suggestions = features.map((feature) {
-            return Address(
-              name: feature['text'] ?? feature['place_name'],
-              placeId: feature['id'],
-              description: feature['place_name'],
-            );
-          }).toList();
+          final suggestions =
+              features.map((feature) {
+                return Address(
+                  name: (feature['text'] ?? feature['place_name'] ?? '').toString(),
+                  placeId: (feature['id'] ?? '').toString(),
+                  description: (feature['place_name'] ?? '').toString(),
+                );
+              }).toList();
           setState(() {
             _suggestions = suggestions;
             _noResults = false;
           });
           return suggestions;
         } else {
-          print('API Error: No features found');
           setState(() {
             _suggestions = [];
             _noResults = true;
@@ -1049,37 +1089,36 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
           return [];
         }
       } else {
-        print('HTTP Error: ${response.statusCode}');
         setState(() {
           _suggestions = [];
           _noResults = true;
         });
         return [];
       }
-    } catch (e) {
-      print('Error fetching suggestions: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Gagal memuat saran alamat: $e')),
-        );
-      }
+    } catch (_) {
+      if (!mounted) return [];
       setState(() {
         _suggestions = [];
         _noResults = true;
       });
       return [];
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
   @override
   void dispose() {
     _internalController.dispose();
-    _dio.close();
+    // Jangan menutup _dio karena ApiClient.externalDio adalah singleton bersama.
     _debounce?.cancel();
+    if (_pendingCompleter != null && !_pendingCompleter!.isCompleted) {
+      _pendingCompleter!.complete(const <Address>[]);
+    }
     super.dispose();
   }
 
@@ -1102,14 +1141,29 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
         ),
         child: isEditing
             ? Autocomplete<Address>(
+                initialValue: TextEditingValue(
+                  text: widget.controller?.text ?? _internalController.text,
+                ),
                 optionsBuilder: (TextEditingValue textEditingValue) async {
                   if (_debounce?.isActive ?? false) _debounce!.cancel();
-                  _debounce = Timer(const Duration(milliseconds: 300), () {});
-                  return await _fetchSuggestions(textEditingValue.text);
+                  if (_pendingCompleter != null &&
+                      !_pendingCompleter!.isCompleted) {
+                    _pendingCompleter!.complete(const <Address>[]);
+                  }
+                  final completer = Completer<List<Address>>();
+                  _pendingCompleter = completer;
+                  _debounce = Timer(const Duration(milliseconds: 300), () async {
+                    final results = await _fetchSuggestions(
+                      textEditingValue.text,
+                    );
+                    if (!completer.isCompleted) {
+                      completer.complete(results);
+                    }
+                  });
+                  return completer.future;
                 },
                 displayStringForOption: (Address option) => option.description,
                 fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
-                  _internalController.text = controller.text;
                   return TextField(
                     controller: controller,
                     focusNode: focusNode,
@@ -1162,14 +1216,14 @@ class _AddressAutocompleteStandardState extends State<AddressAutocompleteStandar
                     style: const TextStyle(fontFamily: 'Mulish'),
                     maxLines: widget.isMultiline ? 3 : 1,
                     readOnly: !isEditing,
-                    onChanged: (_) {
+                    onChanged: (value) {
+                      _internalController.text = value;
                       if (!isEditing) {
                         setState(() => _localIsEditing = true);
                         if (widget.onEditingChanged != null) {
                           widget.onEditingChanged!(_localIsEditing);
                         }
                       }
-                      _fetchSuggestions(_internalController.text);
                     },
                     onTap: () {
                       if (!isEditing) {

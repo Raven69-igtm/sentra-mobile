@@ -8,8 +8,16 @@ class ApiException implements Exception {
   final int? statusCode;
   final String message;
   final Map<String, dynamic>? errors;
+  final String? errorCode;
+  final Map<String, dynamic>? payload;
 
-  ApiException({required this.message, this.statusCode, this.errors});
+  ApiException({
+    required this.message,
+    this.statusCode,
+    this.errors,
+    this.errorCode,
+    this.payload,
+  });
 
   bool get isNetworkError => statusCode == null;
 
@@ -41,8 +49,15 @@ class ApiException implements Exception {
     final data = response.data;
     String? message;
     Map<String, dynamic>? errors;
+    String? errorCode;
+    Map<String, dynamic>? payload;
 
     if (data is Map) {
+      payload = data.map((key, value) => MapEntry(key.toString(), value));
+      final rawCode = data['error_code'];
+      if (rawCode is String && rawCode.trim().isNotEmpty) {
+        errorCode = rawCode.trim();
+      }
       final rawMessage = data['message'];
       if (rawMessage is String && rawMessage.trim().isNotEmpty) {
         message = rawMessage;
@@ -70,12 +85,19 @@ class ApiException implements Exception {
       403 => 'Anda tidak memiliki akses.',
       404 => 'Data tidak ditemukan.',
       422 => 'Data yang dikirim belum lengkap atau tidak valid.',
+      429 => 'Terlalu banyak percobaan. Silakan tunggu beberapa saat.',
       _ when (status ?? 0) >= 500 =>
         'Terjadi kesalahan pada server. Silakan coba lagi.',
       _ => 'Permintaan gagal (HTTP ${status ?? '-'}).',
     };
 
-    return ApiException(message: message, statusCode: status, errors: errors);
+    return ApiException(
+      message: message,
+      statusCode: status,
+      errors: errors,
+      errorCode: errorCode,
+      payload: payload,
+    );
   }
 
   @override
