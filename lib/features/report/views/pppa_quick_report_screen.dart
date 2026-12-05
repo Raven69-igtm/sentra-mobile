@@ -10,11 +10,7 @@ import 'package:sentra/features/report/services/quick_report_service.dart';
 import 'package:sentra/features/report/views/widgets/pppa/pppa_success_dialog.dart';
 import 'package:sentra/features/report/views/widgets/pppa/pppa_text_field.dart';
 
-/// ============================================================================
 /// HALAMAN: PppaQuickReportScreen
-/// ============================================================================
-/// Formulir Laporan Cepat PPPA (Perempuan & Anak) Sentra.
-///
 /// Komponen Form:
 /// 1. NIK (16 digit angka wajib)
 /// 2. Nama Lengkap (Huruf sesuai KTP)
@@ -22,7 +18,6 @@ import 'package:sentra/features/report/views/widgets/pppa/pppa_text_field.dart';
 /// 4. Alamat Lengkap (AddressAutocompleteCompact)
 /// 5. Deskripsi Kasus (Kronologi singkat, minimal 20 karakter)
 /// 6. Tombol Kirim & Animasi Getar Validasi Form (Shake Animation)
-/// ============================================================================
 class PppaQuickReportScreen extends StatefulWidget {
   const PppaQuickReportScreen({super.key});
 
@@ -260,9 +255,8 @@ class _PppaQuickReportScreenState extends State<PppaQuickReportScreen>
           SafeArea(
             child: Column(
               children: [
-                // -------------------------------------------------------------
+              
                 // 1. TOP APP BAR DENGAN TOMBOL KEMBALI & IDENTITAS
-                // -------------------------------------------------------------
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   child: Row(
@@ -368,9 +362,7 @@ class _PppaQuickReportScreenState extends State<PppaQuickReportScreen>
                     ),
                   ),
 
-                // -------------------------------------------------------------
                 // 2. KONTEN LEMBAR FORMULIR
-                // -------------------------------------------------------------
                 Expanded(
                   child: Container(
                     margin: const EdgeInsets.only(top: 10),

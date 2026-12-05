@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// ============================================================================
 /// WIDGET: PjsrkSubmitButton
-/// ============================================================================
 /// Tombol submit berbentuk rounded hijau sesuai dengan mockup:
 /// - Background hijau lembut / gradien khas Sentra (#38A169 / #2E7D5B).
 /// - Teks "Submit" putih tebal.
 /// - Menampilkan loading spinner ketika formulir sedang dikirim.
-/// ============================================================================
 class PjsrkSubmitButton extends StatelessWidget {
   final VoidCallback onPressed;
   final bool isLoading;

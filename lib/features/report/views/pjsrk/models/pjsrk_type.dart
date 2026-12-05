@@ -1,14 +1,10 @@
-/// ============================================================================
 /// ENUM & MODEL: PjsrkType
-/// ============================================================================
 /// Mengatur konfigurasi teks dan label formulir berdasarkan jenis layanan:
 /// 1. Permasalahan Sosial
 /// 2. Bencana Alam
 /// 3. Rehabilitasi Sosial
-///
+
 /// Setiap jenis memiliki judul, label field, dan teks placeholder yang berbeda
-/// sesuai dengan gambar referensi desain.
-/// ============================================================================
 enum PjsrkType {
   permasalahanSosial,
   bencanaAlam,

@@ -9,18 +9,13 @@ import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_form_header.dar
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_submit_button.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_text_field.dart';
 
-/// ============================================================================
 /// HALAMAN: FormPermasalahanSosialScreen
-/// ============================================================================
-/// Formulir khusus untuk pelaporan cepat "Permasalahan Sosial":
-///
-/// Daftar Field Input (lengkap dengan ikon gaya PPPA):
+/// Daftar Field Input:
 /// 1. Nama Lengkap       -> Icons.person_outline_rounded (Hijau)
 /// 2. Nomor Telepon      -> Icons.phone_outlined (Oranye)
 /// 3. Lokasi             -> Icons.location_on_outlined (Merah) + Autocomplete Dropdown
 /// 4. Jenis Permasalahan -> Icons.groups_outlined (Biru)
 /// 5. Deskripsi          -> Icons.chat_bubble_outline_rounded (Ungu)
-/// ============================================================================
 class FormPermasalahanSosialScreen extends StatefulWidget {
   const FormPermasalahanSosialScreen({super.key});
 
@@ -219,9 +214,7 @@ class _FormPermasalahanSosialScreenState
       body: SafeArea(
         child: Column(
           children: [
-            // -----------------------------------------------------------------
             // 1. HEADER (Judul: "Form Laporan Cepat", Subtitle, & Tombol Tutup X)
-            // -----------------------------------------------------------------
             PjsrkFormHeader(
               subtitle: "Permasalahan Sosial",
               onClose: () => Navigator.pop(context),
@@ -229,9 +222,7 @@ class _FormPermasalahanSosialScreenState
 
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
 
-            // -----------------------------------------------------------------
             // 2. KONTEN FORMULIR PERMASALAHAN SOSIAL (DILENGKAPI IKON-IKON)
-            // -----------------------------------------------------------------
             Expanded(
               child: Form(
                 key: _formKey,

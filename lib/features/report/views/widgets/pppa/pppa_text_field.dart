@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// ============================================================================
 /// WIDGET: PppaTextField
-/// ============================================================================
-/// Widget Input Teks yang sudah dikustomisasi untuk formulir PPPA Sentra:
+/// Widget Input Teks untuk formulir Pelaporan Cepat (PPPA):
 /// - Label dengan ikon dan tanda bintang (*) untuk kolom wajib.
 /// - Otomatis format keyboard & filter (angka / huruf).
 /// - Border elegan dengan shadow halus & highlight warna fokus.
-/// ============================================================================
 class PppaTextField extends StatelessWidget {
   final String label;
   final TextEditingController controller;

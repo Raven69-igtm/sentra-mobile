@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// ============================================================================
 /// WIDGET: PjsrkFormHeader
-/// ============================================================================
-/// Header formulir laporan cepat sesuai mockup:
+/// Header formulir laporan cepat sesuai:
 /// - Judul: "Form Laporan Cepat" (tengah, tebal)
 /// - Subtitle: Nama kategori layanan (Permasalahan Sosial / Bencana Alam / Rehabilitasi Sosial)
 /// - Tombol Tutup (X) di pojok kanan atas
-/// ============================================================================
 class PjsrkFormHeader extends StatelessWidget {
   final String subtitle;
   final VoidCallback onClose;

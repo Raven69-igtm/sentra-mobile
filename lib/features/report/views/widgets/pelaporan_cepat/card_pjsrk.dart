@@ -5,11 +5,7 @@ import 'package:sentra/features/report/views/pjsrk/form_permasalahan_sosial_scre
 import 'package:sentra/features/report/views/pjsrk/form_rehabilitasi_sosial_screen.dart';
 import 'package:sentra/features/report/views/widgets/pelaporan_cepat/tag_chip.dart';
 
-/// ============================================================================
 /// WIDGET: CardPjsrk
-/// ============================================================================
-/// Card layanan PJSRK (Sosial & Bencana Alam) dengan fitur Accordion interaktif.
-///
 /// Fitur Utama:
 /// 1. Tampilan Header Card dengan ikon hati oranye, judul, deskripsi, dan tag chip.
 /// 2. Tombol Accordion bulat yang bisa dibuka/tutup dengan animasi rotasi panah.
@@ -19,7 +15,6 @@ import 'package:sentra/features/report/views/widgets/pelaporan_cepat/tag_chip.da
 ///    - Bencana Alam         -> FormBencanaAlamScreen
 /// 4. Masing-masing tombol sub-layanan langsung membuka file halaman formulirnya
 ///    sendiri-sendiri secara terpisah.
-/// ============================================================================
 class CardPjsrk extends StatefulWidget {
   /// Callback opsional jika ingin meng-override navigasi tombol "Permasalahan Sosial"
   final VoidCallback? onPermasalahanSosialTap;
@@ -128,9 +123,8 @@ class _CardPjsrkState extends State<CardPjsrk> {
       ),
       child: Column(
         children: [
-          // -------------------------------------------------------------------
+      
           // 1. BAGIAN HEADER CARD PJSRK (Dapat diklik untuk toggle accordion)
-          // -------------------------------------------------------------------
           InkWell(
             onTap: _toggleAccordion,
             borderRadius: BorderRadius.circular(22),
@@ -241,9 +235,7 @@ class _CardPjsrkState extends State<CardPjsrk> {
             ),
           ),
 
-          // -------------------------------------------------------------------
           // 2. BAGIAN ACCORDION (Muncul saat terbuka / expanded)
-          // -------------------------------------------------------------------
           AnimatedCrossFade(
             firstChild: Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),

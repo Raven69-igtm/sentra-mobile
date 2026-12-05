@@ -1,16 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// ============================================================================
 /// WIDGET: HeaderPelaporanCepat
-/// ============================================================================
 /// Bagian paling atas (Header) dengan latar belakang hijau emerald yang memuat:
 /// 1. Tombol Back (<) untuk kembali ke halaman sebelumnya.
 /// 2. Judul di bagian tengah ("Pelaporan Cepat").
 /// 3. Tombol Lonceng / Notifikasi di sisi kanan.
 /// 4. Hero Banner Teks ("LAYANAN LAPORAN CEPAT" & "Ada yang perlu dilaporkan?").
-/// *(Catatan: Badge "Petugas siaga 24 jam" sudah dihapus sesuai permintaan).*
-/// ============================================================================
 class HeaderPelaporanCepat extends StatelessWidget {
   const HeaderPelaporanCepat({super.key});
 
@@ -20,9 +16,8 @@ class HeaderPelaporanCepat extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-            // -----------------------------------------------------------------
+           
             // 1. TOP APP BAR (Tombol Kembali, Judul, Tombol Notifikasi)
-            // -----------------------------------------------------------------
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
               child: Row(
@@ -68,9 +63,7 @@ class HeaderPelaporanCepat extends StatelessWidget {
               ),
             ),
 
-            // -----------------------------------------------------------------
             // 2. HERO BANNER ("Ada yang perlu dilaporkan?")
-            // -----------------------------------------------------------------
             Padding(
               padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
               child: Column(

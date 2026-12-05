@@ -1,10 +1,7 @@
-/// ============================================================================
 /// DATA: Daftar Kota, Kabupaten & Kecamatan untuk Rekomendasi Lokasi
-/// ============================================================================
 /// Data referensi untuk fitur autocomplete dropdown. Ketika user mengetik huruf
 /// (contoh: huruf "N"), daftar ini akan difilter secara otomatis untuk
 /// memunculkan nama kota/kabupaten yang relevan (seperti Nganjuk, Ngawi, dll).
-/// ============================================================================
 const List<String> kDaftarKotaDanLokasi = [
   // Daerah Nganjuk & Sekitarnya (Prioritas Aplikasi Sentra Nganjuk)
   "Nganjuk, Kabupaten Nganjuk",

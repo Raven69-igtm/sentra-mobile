@@ -5,7 +5,6 @@ import 'package:sentra/features/pjsrk/views/pjsrk_riwayat.dart';
 import 'package:sentra/features/pjsrk/views/pjsrk_screen.dart';
 
 /// Halaman Konfirmasi Sukses Pengiriman Laporan (PJSRK / Sentra)
-/// Dibuat sesuai referensi desain Figma "9 Sukses" (pixel-accurate & responsif)
 class LaporanSuksesScreen extends StatelessWidget {
   /// Data laporan yang baru saja disubmit
   final Map<String, dynamic>? reportData;

@@ -3,20 +3,14 @@ import 'package:sentra/features/report/views/widgets/pelaporan_cepat/card_pjsrk.
 import 'package:sentra/features/report/views/widgets/pelaporan_cepat/card_pppa.dart';
 import 'package:sentra/features/report/views/widgets/pelaporan_cepat/header_pelaporan_cepat.dart';
 
-/// ============================================================================
 /// HALAMAN: PelaporanCepatMenuScreen
-/// ============================================================================
-/// Halaman Menu Pemilihan Layanan Laporan Cepat (PJSRK & PPPA).
-///
 /// Struktur Halaman (Modular):
 /// 1. [HeaderPelaporanCepat] : App bar, tombol back, lonceng, teks hero banner.
 /// 2. [CardPjsrk]            : Kartu PJSRK dengan Accordion (Permasalahan Sosial,
 ///                             Rehabilitasi Sosial, dan Bencana Alam).
 /// 3. [CardPppa]             : Kartu PPPA yang langsung membuka formulir laporan
 ///                             cepat Sentra saat ini (PppaQuickReportScreen).
-///
-/// *(Catatan Perubahan: Card kondisi darurat & badge 24 jam telah dihapus)*
-/// ============================================================================
+
 class PelaporanCepatMenuScreen extends StatelessWidget {
   /// Callback jika Anda ingin menghubungkan tombol "Permasalahan Sosial" ke halaman lain
   final VoidCallback? onPermasalahanSosialTap;
@@ -47,16 +41,12 @@ class PelaporanCepatMenuScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // -----------------------------------------------------------------
+         
             // 1. BAGIAN HEADER (App Bar + Hero Teks "Ada yang perlu dilaporkan?")
-            // -----------------------------------------------------------------
             const HeaderPelaporanCepat(),
-
             const SizedBox(height: 10),
 
-            // -----------------------------------------------------------------
             // 2. SHEET KONTEN PUTIH (Pilihan Layanan)
-            // -----------------------------------------------------------------
             Expanded(
               child: Container(
                 decoration: const BoxDecoration(

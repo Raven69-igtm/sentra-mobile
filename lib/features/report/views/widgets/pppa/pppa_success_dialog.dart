@@ -4,14 +4,11 @@ import 'package:lottie/lottie.dart';
 import 'package:sentra/core/utils/app_colors.dart';
 import 'package:sentra/core/utils/custom_snackbar.dart';
 
-/// ============================================================================
 /// WIDGET: PppaSuccessDialog
-/// ============================================================================
 /// Dialog konfirmasi sukses setelah laporan terkirim ke server Sentra:
 /// - Animasi centang Lottie (done.json).
 /// - Badge ID Laporan.
 /// - Tombol salin ID laporan ke clipboard dan tutup dialog.
-/// ============================================================================
 class PppaSuccessDialog extends StatelessWidget {
   final String reportId;
   final VoidCallback onFinish;

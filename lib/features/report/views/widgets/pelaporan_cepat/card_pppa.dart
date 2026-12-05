@@ -3,13 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:sentra/features/report/views/pppa_quick_report_screen.dart';
 import 'package:sentra/features/report/views/widgets/pelaporan_cepat/tag_chip.dart';
 
-/// ============================================================================
 /// WIDGET: CardPppa
-/// ============================================================================
 /// Card layanan PPPA (Perempuan & Anak).
 /// Sesuai instruksi: ketika diklik, card ini akan langsung membuka formulir
 /// laporan cepat Sentra saat ini (PppaQuickReportScreen).
-/// ============================================================================
 class CardPppa extends StatelessWidget {
   /// Callback khusus jika Anda ingin meng-override aksi tap (opsional)
   final VoidCallback? onTap;

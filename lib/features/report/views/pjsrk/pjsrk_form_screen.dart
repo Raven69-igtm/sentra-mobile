@@ -6,21 +6,16 @@ import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_form_header.dar
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_submit_button.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_text_field.dart';
 
-/// ============================================================================
 /// HALAMAN: PjsrkFormScreen
-/// ============================================================================
 /// Formulir Laporan Cepat PJSRK yang dinamis menyesuaikan tipe layanan:
 /// 1. Permasalahan Sosial
 /// 2. Bencana Alam
 /// 3. Rehabilitasi Sosial
-///
 /// Fitur Utama:
 /// - Header judul & subtitle sesuai layanan + tombol close (X).
 /// - Field Nama Lengkap & Nomor Telepon.
 /// - Field Lokasi dengan fitur Autocomplete Dropdown (contoh ketik "N" muncul kota).
 /// - Field Jenis Laporan & Deskripsi yang otomatis menyesuaikan jenis layanan.
-/// - Tombol Submit hijau dengan validasi form.
-/// ============================================================================
 class PjsrkFormScreen extends StatefulWidget {
   /// Tipe layanan PJSRK (Permasalahan Sosial, Bencana Alam, atau Rehabilitasi Sosial)
   final PjsrkType type;

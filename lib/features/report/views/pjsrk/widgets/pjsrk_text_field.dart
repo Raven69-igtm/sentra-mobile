@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// ============================================================================
 /// WIDGET: PjsrkTextField
-/// ============================================================================
 /// Input form field dengan gaya visual lengkap seperti form PPPA:
 /// - Label di bagian atas dilengkapi ikon berlatar belakang kotak warna lembut.
 /// - Tanda bintang merah (*) otomatis jika ada validator.
 /// - Kotak input dengan sudut rounded (border radius 12) dan fill lembut.
 /// - Mendukung input teks 1 baris maupun multi-baris (untuk deskripsi).
-/// ============================================================================
 class PjsrkTextField extends StatelessWidget {
   /// Label teks di atas form (misal: "Nama Lengkap", "Nomor Telepon")
   final String label;

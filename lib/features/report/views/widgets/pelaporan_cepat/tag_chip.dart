@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// ============================================================================
 /// WIDGET: TagChip
-/// ============================================================================
 /// Widget badge / label kecil berbentuk kapsul rounded yang digunakan di dalam
 /// card untuk menampilkan tag/kategori (misal: "Bencana", "Pengaduan Kekerasan").
-/// ============================================================================
 class TagChip extends StatelessWidget {
   /// Teks yang akan ditampilkan di dalam badge
   final String label;

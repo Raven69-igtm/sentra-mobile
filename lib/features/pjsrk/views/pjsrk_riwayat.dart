@@ -125,8 +125,6 @@ class _LaporanSayaScreenState extends State<LaporanSayaScreen> {
     });
   }
 
-<<<<<<< HEAD
-=======
   void _onBottomNavTapped(int index) {
     switch (index) {
       case 0:
@@ -142,7 +140,6 @@ class _LaporanSayaScreenState extends State<LaporanSayaScreen> {
         break;
     }
   }
->>>>>>> 923b98c24f2210bc368e2bf61ffcd7c36b41c025
 
   @override
   Widget build(BuildContext context) {

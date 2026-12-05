@@ -9,18 +9,13 @@ import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_form_header.dar
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_submit_button.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_text_field.dart';
 
-/// ============================================================================
 /// HALAMAN: FormBencanaAlamScreen
-/// ============================================================================
-/// Formulir khusus untuk pelaporan cepat "Bencana Alam":
-///
 /// Daftar Field Input (lengkap dengan ikon gaya PPPA):
 /// 1. Nama Lengkap       -> Icons.person_outline_rounded (Hijau)
 /// 2. Nomor Telepon      -> Icons.phone_outlined (Oranye)
 /// 3. Lokasi             -> Icons.location_on_outlined (Merah) + Autocomplete Dropdown
 /// 4. Jenis Bencana      -> Icons.flood_outlined (Merah-Oranye)
 /// 5. Deskripsi          -> Icons.chat_bubble_outline_rounded (Ungu)
-/// ============================================================================
 class FormBencanaAlamScreen extends StatefulWidget {
   const FormBencanaAlamScreen({super.key});
 
@@ -217,9 +212,7 @@ class _FormBencanaAlamScreenState extends State<FormBencanaAlamScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // -----------------------------------------------------------------
             // 1. HEADER (Judul: "Form Laporan Cepat", Subtitle: "Bencana Alam")
-            // -----------------------------------------------------------------
             PjsrkFormHeader(
               subtitle: "Bencana Alam",
               onClose: () => Navigator.pop(context),
@@ -227,9 +220,7 @@ class _FormBencanaAlamScreenState extends State<FormBencanaAlamScreen> {
 
             const Divider(height: 1, color: Color(0xFFF1F5F9)),
 
-            // -----------------------------------------------------------------
             // 2. KONTEN FORMULIR BENCANA ALAM (DILENGKAPI IKON-IKON)
-            // -----------------------------------------------------------------
             Expanded(
               child: Form(
                 key: _formKey,
