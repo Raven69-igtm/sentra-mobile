@@ -56,8 +56,20 @@ class GoogleAuthService {
 
   /// Membuka pemilih akun Google dan mengembalikan token untuk diverifikasi backend.
   /// Mengembalikan `null` apabila pengguna membatalkan dialog.
-  Future<GoogleAuthTokens?> signIn() async {
+  ///
+  /// Secara default [forceAccountPicker] aktif agar sesi Google lokal dibersihkan
+  /// terlebih dahulu sebelum membuka dialog — mencegah SDK Android memilih ulang
+  /// akun lama yang sempat ditolak (mis. akun admin web HTTP 403) secara diam-diam.
+  Future<GoogleAuthTokens?> signIn({bool forceAccountPicker = true}) async {
     final googleSignIn = _createClient();
+    if (forceAccountPicker) {
+      try {
+        await googleSignIn.signOut();
+      } catch (_) {
+        // Non-fatal bila belum ada sesi Google lokal
+      }
+    }
+
     final GoogleSignInAccount? account = await googleSignIn.signIn();
     if (account == null) return null;
 

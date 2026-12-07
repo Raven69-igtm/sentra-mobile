@@ -18,6 +18,49 @@ class NotificationPage extends StatefulWidget {
 
   const NotificationPage({super.key, this.onBadgeCountChanged});
 
+  /// Mengurai timestamp notifikasi dari backend (MySQL/Laravel UTC maupun
+  /// ISO-8601 dengan offset) ke waktu lokal perangkat.
+  static DateTime? parseNotificationDate(String dateString, {DateTime? now}) {
+    final trimmed = dateString.trim();
+    if (trimmed.isEmpty) return null;
+
+    final normalized = trimmed.replaceFirst(' ', 'T');
+    final hasZone = RegExp(r'(Z|z|[+-]\d{2}:?\d{2})$').hasMatch(normalized);
+    try {
+      if (hasZone) {
+        return DateTime.parse(normalized).toLocal();
+      }
+      final referenceNow = now ?? DateTime.now();
+      final asUtc = DateTime.parse('${normalized}Z').toLocal();
+      if (asUtc.isAfter(referenceNow.add(const Duration(minutes: 5)))) {
+        return DateTime.parse(normalized);
+      }
+      return asUtc;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Memformat timestamp notifikasi menjadi waktu relatif bahasa Indonesia.
+  static String formatRelativeDate(String dateString, {DateTime? now}) {
+    final referenceNow = now ?? DateTime.now();
+    final dateTime = parseNotificationDate(dateString, now: referenceNow);
+    if (dateTime == null) return dateString;
+
+    final difference = referenceNow.difference(dateTime);
+    if (difference.isNegative || difference.inMinutes < 1) {
+      return 'Baru saja';
+    } else if (difference.inHours < 1) {
+      return '${difference.inMinutes} menit lalu';
+    } else if (difference.inDays < 1) {
+      return '${difference.inHours} jam lalu';
+    } else if (difference.inDays < 7) {
+      return '${difference.inDays} hari lalu';
+    } else {
+      return DateFormat('dd MMM yyyy, HH:mm').format(dateTime);
+    }
+  }
+
   @override
   _NotificationPageState createState() => _NotificationPageState();
 }
@@ -184,25 +227,7 @@ class _NotificationPageState extends State<NotificationPage>
   }
 
   String _formatDate(String dateString) {
-    try {
-      final dateTime = DateTime.parse(dateString).toLocal();
-      final now = DateTime.now();
-      final difference = now.difference(dateTime);
-
-      if (difference.inMinutes < 1) {
-        return 'Baru saja';
-      } else if (difference.inHours < 1) {
-        return '${difference.inMinutes} menit lalu';
-      } else if (difference.inDays < 1) {
-        return '${difference.inHours} jam lalu';
-      } else if (difference.inDays < 7) {
-        return '${difference.inDays} hari lalu';
-      } else {
-        return DateFormat('dd MMM yyyy, HH:mm').format(dateTime);
-      }
-    } catch (e) {
-      return dateString;
-    }
+    return NotificationPage.formatRelativeDate(dateString);
   }
 
   // Update badge count dan sinkronkan ke NotificationBadgeProvider + callback
@@ -707,6 +732,8 @@ class _NotificationPageState extends State<NotificationPage>
 
   Widget _buildNotificationCard(Map<String, dynamic> notif, int index) {
     final isUnread = notif['status'] == false;
+    final category = _getNotificationCategory(notif);
+    final isPjsrk = category == 'PJSRK';
     final titleColor = _getTitleColor(notif['title']);
     final icon = _getNotificationIcon(notif['title']);
     final iconBgColor = _getIconBackgroundColor(notif['title']);
@@ -723,10 +750,18 @@ class _NotificationPageState extends State<NotificationPage>
           onTap: isUnread ? () => _markAsReadOptimistic(notif) : null,
           child: Container(
             decoration: BoxDecoration(
-              color: isUnread ? Colors.blue[50] : Colors.white,
+              color:
+                  isUnread
+                      ? (isPjsrk ? const Color(0xFFFFF5EB) : Colors.blue[50])
+                      : Colors.white,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isUnread ? Colors.blue[200]! : Colors.grey[200]!,
+                color:
+                    isUnread
+                        ? (isPjsrk
+                            ? const Color(0xFFE6A774)
+                            : Colors.blue[200]!)
+                        : Colors.grey[200]!,
                 width: isUnread ? 2 : 1,
               ),
               boxShadow: [
@@ -806,7 +841,7 @@ class _NotificationPageState extends State<NotificationPage>
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            _getNotificationCategory(notif),
+                            category,
                             style: TextStyle(
                               fontFamily: 'Mulish',
                               fontSize: 11,

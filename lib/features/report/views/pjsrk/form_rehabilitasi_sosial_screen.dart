@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sentra/core/network/api_exception.dart';
+import 'package:sentra/core/utils/custom_snackbar.dart';
 import 'package:sentra/features/auth/controllers/user_provider.dart';
 import 'package:sentra/features/pjsrk/repositories/pjsrk_quick_report_repository.dart';
-import 'package:sentra/features/pjsrk/views/laporan_sukses_screen.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/lokasi_autocomplete_field.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_form_header.dart';
+import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_quick_success_dialog.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_submit_button.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_text_field.dart';
 
@@ -74,22 +75,11 @@ class _FormRehabilitasiSosialScreenState
       return;
     }
 
-    // 2. Pastikan pengguna sudah login sebelum mengirim laporan
-    final int? idAkun =
+    // 2. Gunakan id_akun jika pengguna sudah login; jika belum, backend mencatat sebagai anonim
+    final int? rawIdAkun =
         Provider.of<UserProvider>(context, listen: false).idAkun;
-
-    if (idAkun == null || idAkun <= 0) {
-      HapticFeedback.mediumImpact();
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Silakan login terlebih dahulu untuk mengirim laporan"),
-          backgroundColor: Colors.redAccent,
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
+    final int? validIdAkun =
+        (rawIdAkun != null && rawIdAkun > 0) ? rawIdAkun : null;
 
     setState(() {
       _isLoading = true;
@@ -98,7 +88,7 @@ class _FormRehabilitasiSosialScreenState
     // 3. Kirim laporan rehabilitasi sosial ke server SENTRA
     try {
       final nomor = await _repository.kirim(
-        idAkun: idAkun,
+        idAkun: validIdAkun,
         layanan: PjsrkQuickReportRepository.layananRehabilitasi,
         nama: _namaController.text,
         telepon: _teleponController.text,
@@ -137,19 +127,29 @@ class _FormRehabilitasiSosialScreenState
     }
   }
 
-  /// Arahkan ke halaman sukses PJSRK yang seragam beserta nomor laporan.
+  void _clearAllFields() {
+    _namaController.clear();
+    _teleponController.clear();
+    _lokasiController.clear();
+    _jenisController.clear();
+    _deskripsiController.clear();
+  }
+
+  /// Tampilkan dialog sukses Laporan Cepat PJSRK (gaya PPPA, aksen oranye PJSRK).
   void _showSuccessDialog(String nomor) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder:
-            (_) => LaporanSuksesScreen(
-              nomorTiket: nomor.trim().isEmpty ? null : nomor.trim(),
-              tanggalWaktu: DateTime.now(),
-              judulLayanan: 'Rehabilitasi Sosial',
-              pesanKonfirmasi:
-                  'Terima kasih sudah peduli. Petugas Dinsos akan memverifikasi dan menindaklanjuti laporan Rehabilitasi Sosial Anda.',
-            ),
-      ),
+    final reportId = nomor.trim().isEmpty ? '-' : nomor.trim();
+    CustomSnackbar.show(
+      'Laporan berhasil dikirim.',
+      tinggi: 100,
+      warna: const Color(0xFFA84F0F),
+    );
+    PjsrkQuickSuccessDialog.show(
+      context,
+      reportId: reportId,
+      onFinish: () {
+        _clearAllFields();
+        Navigator.pop(context);
+      },
     );
   }
 

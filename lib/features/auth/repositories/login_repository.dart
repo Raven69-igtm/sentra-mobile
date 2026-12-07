@@ -163,6 +163,7 @@ class LoginRepository {
         'current_password': currentPassword,
       'password': newPassword,
       'password2': confirmPassword,
+      'password_confirmation': confirmPassword,
     });
 
     final data = response.data;

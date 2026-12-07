@@ -1,20 +1,15 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:sentra/features/auth/preferences/account_prefs.dart';
 import 'api_exception.dart';
 
 class ApiClient {
   // Prioritas URL backend:
-  // 1. Runtime override dari SharedPreferences (ganti URL langsung di HP tanpa rebuild APK)
-  // 2. --dart-define=SENTRA_API_ORIGIN=... / SENTRA_WS_URL=... (build release/CI)
-  // 3. File .env (SENTRA_API_ORIGIN / SENTRA_WS_URL) untuk dev & Cloudflare Tunnel
-  // 4. Fallback default (lokal 127.0.0.1 atau produksi)
-  static const String _runtimeOriginPrefsKey = 'sentra_runtime_api_origin';
-  static String? _runtimeApiOrigin;
-
+  // 1. --dart-define=SENTRA_API_ORIGIN=... / SENTRA_WS_URL=... (build release/CI)
+  // 2. File .env (SENTRA_API_ORIGIN / SENTRA_WS_URL) untuk dev & Cloudflare Tunnel
+  // 3. Fallback default (lokal 127.0.0.1 atau produksi)
   static const String _apiOriginOverride = String.fromEnvironment(
     'SENTRA_API_ORIGIN',
   );
@@ -43,25 +38,6 @@ class ApiClient {
     return result;
   }
 
-  /// Normalisasi URL origin (pastikan ada skema http/https & tanpa trailing slash / `/api`).
-  static String? normalizeOriginInput(String? raw) {
-    if (raw == null) return null;
-    var value = raw.trim();
-    if (value.isEmpty) return null;
-    if (!value.contains('://')) {
-      value = 'https://$value';
-    }
-    final parsed = Uri.tryParse(value);
-    if (parsed == null || !parsed.hasAuthority) return null;
-    if (parsed.scheme != 'http' && parsed.scheme != 'https') return null;
-
-    var cleaned = _stripTrailingSlash(value);
-    if (cleaned.toLowerCase().endsWith('/api')) {
-      cleaned = cleaned.substring(0, cleaned.length - 4);
-    }
-    return _stripTrailingSlash(cleaned);
-  }
-
   static String? _deriveWsUrlFromOrigin(String origin) {
     final parsed = Uri.tryParse(_stripTrailingSlash(origin));
     if (parsed == null || !parsed.hasAuthority) return null;
@@ -69,8 +45,7 @@ class ApiClient {
     return parsed.replace(scheme: wsScheme, path: '/ws', query: null).toString();
   }
 
-  /// URL bawaan build (--dart-define / .env / fallback) tanpa runtime override.
-  static String get defaultApiOrigin {
+  static String get apiOrigin {
     if (_apiOriginOverride.isNotEmpty) {
       return _stripTrailingSlash(_apiOriginOverride);
     }
@@ -81,47 +56,7 @@ class ApiClient {
     return '$protocol://$baseUrl';
   }
 
-  /// Apakah pengguna sedang memakai URL server custom dari HP.
-  static bool get hasRuntimeOrigin =>
-      _runtimeApiOrigin != null && _runtimeApiOrigin!.isNotEmpty;
-
-  /// Muat URL server override yang tersimpan di perangkat (dipanggil di `main.dart`).
-  static Future<void> loadRuntimeOrigin() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getString(_runtimeOriginPrefsKey);
-      _runtimeApiOrigin = normalizeOriginInput(saved);
-    } catch (_) {
-      _runtimeApiOrigin = null;
-    }
-    syncBaseUrl();
-  }
-
-  /// Simpan atau reset (`null`/kosong) URL server override langsung di perangkat.
-  static Future<void> setRuntimeOrigin(String? rawOrigin) async {
-    final normalized = normalizeOriginInput(rawOrigin);
-    _runtimeApiOrigin = normalized;
-    final prefs = await SharedPreferences.getInstance();
-    if (normalized == null || normalized.isEmpty) {
-      await prefs.remove(_runtimeOriginPrefsKey);
-    } else {
-      await prefs.setString(_runtimeOriginPrefsKey, normalized);
-    }
-    syncBaseUrl();
-  }
-
-  static String get apiOrigin {
-    if (_runtimeApiOrigin != null && _runtimeApiOrigin!.isNotEmpty) {
-      return _stripTrailingSlash(_runtimeApiOrigin!);
-    }
-    return defaultApiOrigin;
-  }
-
   static String get wsUrl {
-    if (_runtimeApiOrigin != null && _runtimeApiOrigin!.isNotEmpty) {
-      final derived = _deriveWsUrlFromOrigin(_runtimeApiOrigin!);
-      if (derived != null) return derived;
-    }
     if (_wsUrlOverride.isNotEmpty) {
       return _wsUrlOverride.trim();
     }

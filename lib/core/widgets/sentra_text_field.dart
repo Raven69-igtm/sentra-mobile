@@ -125,6 +125,8 @@ class _SentraTextFieldState extends State<SentraTextField> {
           decoration: InputDecoration(
             hintText: widget.hintText,
             helperText: widget.helperText,
+            helperMaxLines: 2,
+            errorMaxLines: 2,
             helperStyle: AppTypography.caption,
             filled: true,
             fillColor:

@@ -44,7 +44,7 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await dotenv.load(fileName: ".env");
-  await ApiClient.loadRuntimeOrigin();
+  ApiClient.syncBaseUrl();
   await initializeDateFormatting('id_ID', null);
 
   if (!kIsWeb) {

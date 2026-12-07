@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:sentra/core/network/api_exception.dart';
+import 'package:sentra/core/utils/custom_snackbar.dart';
 import 'package:sentra/features/auth/controllers/user_provider.dart';
 import 'package:sentra/features/pjsrk/repositories/pjsrk_quick_report_repository.dart';
 import 'package:sentra/features/report/views/pjsrk/models/pjsrk_type.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/lokasi_autocomplete_field.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_form_header.dart';
+import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_quick_success_dialog.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_submit_button.dart';
 import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_text_field.dart';
 
@@ -90,22 +92,11 @@ class _PjsrkFormScreenState extends State<PjsrkFormScreen> {
       return;
     }
 
-    // 2. Pastikan pengguna sudah login sebelum mengirim laporan
-    final int? idAkun =
+    // 2. Gunakan id_akun jika pengguna sudah login; jika belum, backend mencatat sebagai anonim
+    final int? rawIdAkun =
         Provider.of<UserProvider>(context, listen: false).idAkun;
-
-    if (idAkun == null || idAkun <= 0) {
-      HapticFeedback.mediumImpact();
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Silakan login terlebih dahulu untuk mengirim laporan"),
-          backgroundColor: Colors.redAccent,
-          duration: Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
+    final int? validIdAkun =
+        (rawIdAkun != null && rawIdAkun > 0) ? rawIdAkun : null;
 
     setState(() {
       _isLoading = true;
@@ -114,7 +105,7 @@ class _PjsrkFormScreenState extends State<PjsrkFormScreen> {
     // 3. Kirim laporan ke server SENTRA
     try {
       final nomor = await _repository.kirim(
-        idAkun: idAkun,
+        idAkun: validIdAkun,
         layanan: _kodeLayanan,
         nama: _namaController.text,
         telepon: _teleponController.text,
@@ -153,118 +144,29 @@ class _PjsrkFormScreenState extends State<PjsrkFormScreen> {
     }
   }
 
-  /// Menampilkan dialog bahwa laporan berhasil dikirim
+  void _clearAllFields() {
+    _namaController.clear();
+    _teleponController.clear();
+    _lokasiController.clear();
+    _jenisController.clear();
+    _deskripsiController.clear();
+  }
+
+  /// Menampilkan dialog sukses Laporan Cepat PJSRK (gaya PPPA, aksen oranye PJSRK)
   void _showSuccessDialog(String nomor) {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Colors.white,
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 60,
-                height: 60,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8F8F0),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.check_circle_rounded,
-                  color: Color(0xFF2E7D5B),
-                  size: 38,
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                "Laporan Terkirim!",
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Mulish',
-                  color: Color(0xFF1E293B),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                "Laporan cepat ${widget.type.subtitle} Anda telah berhasil diterima oleh tim Sentra.",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Colors.grey.shade600,
-                  fontFamily: 'Mulish',
-                  height: 1.4,
-                ),
-              ),
-              if (nomor.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        "Nomor Laporan",
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontFamily: 'Mulish',
-                          color: Color(0xFF64748B),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        nomor.trim(),
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          fontFamily: 'Mulish',
-                          color: Color(0xFF1E293B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(ctx); // Tutup dialog
-                    Navigator.pop(context); // Kembali ke menu utama
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2E7D5B),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text(
-                    "Selesai",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontFamily: 'Mulish',
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    final reportId = nomor.trim().isEmpty ? '-' : nomor.trim();
+    CustomSnackbar.show(
+      'Laporan berhasil dikirim.',
+      tinggi: 100,
+      warna: const Color(0xFFA84F0F),
+    );
+    PjsrkQuickSuccessDialog.show(
+      context,
+      reportId: reportId,
+      onFinish: () {
+        _clearAllFields();
+        Navigator.pop(context);
+      },
     );
   }
 

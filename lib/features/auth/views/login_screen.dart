@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:sentra/core/network/api_client.dart';
 import 'package:sentra/core/theme/app_colors.dart';
 import 'package:sentra/core/theme/app_spacing.dart';
 import 'package:sentra/core/theme/app_typography.dart';
@@ -273,10 +272,14 @@ class _LoginPageState extends State<LoginPage> {
       setState(() => isGoogleLoading = false);
 
       if (!success || loginController.user == null) {
+        // Selalu bersihkan sesi Google lokal bila ditolak backend (403 akun web,
+        // 403 nonaktif, 404 belum terdaftar, atau error lain) agar pengguna bisa
+        // langsung memilih akun Gmail lain pada percobaan berikutnya.
+        await _googleAuthService.signOut();
+        if (!mounted) return;
+
         if (loginController.errorCode == 'ACCOUNT_NOT_REGISTERED' &&
             loginController.googlePrefill != null) {
-          await _googleAuthService.signOut();
-          if (!mounted) return;
           final prefill = loginController.googlePrefill!;
           if (fromRegisterTab) {
             _applyGooglePrefillToRegister(prefill);
@@ -313,6 +316,7 @@ class _LoginPageState extends State<LoginPage> {
       );
     } catch (e) {
       debugPrint('Google Sign-In error: $e');
+      await _googleAuthService.signOut();
       if (!mounted) return;
       setState(() => isGoogleLoading = false);
 
@@ -365,7 +369,14 @@ class _LoginPageState extends State<LoginPage> {
     if (selectedGender == null) {
       setState(() => _genderSubmittedError = true);
     }
-    if (!formValid || selectedGender == null) return;
+    if (!formValid || selectedGender == null) {
+      SentraSnackbar.show(
+        'Mohon periksa kembali kolom pendaftaran yang belum sesuai.',
+        context: context,
+        type: SentraSnackbarType.warning,
+      );
+      return;
+    }
 
     final bool isGoogleRegister = _googlePrefill != null;
     if (!isGoogleRegister && regispassword.text != regispasswordkonfirm.text) {
@@ -453,111 +464,6 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => selectedIndex = 0);
   }
 
-  Future<void> _showServerUrlDialog() async {
-    final controller = TextEditingController(text: ApiClient.apiOrigin);
-    String? errorText;
-
-    final result = await showDialog<String?>(
-      context: context,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setDialogState) {
-            return AlertDialog(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-              ),
-              title: const Text(
-                'Pengaturan URL Server',
-                style: AppTypography.title,
-              ),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Ubah alamat server API SENTRA tanpa perlu build ulang APK (contoh: https://sentra.abiyyuza.my.id atau link trycloudflare.com).',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  TextField(
-                    controller: controller,
-                    keyboardType: TextInputType.url,
-                    autocorrect: false,
-                    decoration: InputDecoration(
-                      labelText: 'URL Server',
-                      hintText: 'https://sentra.abiyyuza.my.id',
-                      errorText: errorText,
-                      border: const OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Bawaan build: ${ApiClient.defaultApiOrigin}',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-              actions: [
-                if (ApiClient.hasRuntimeOrigin)
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx, '__RESET__'),
-                    child: const Text('Reset Bawaan'),
-                  ),
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, null),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    final normalized = ApiClient.normalizeOriginInput(
-                      controller.text,
-                    );
-                    if (normalized == null) {
-                      setDialogState(() {
-                        errorText = 'Masukkan URL http:// atau https:// yang valid';
-                      });
-                      return;
-                    }
-                    Navigator.pop(ctx, normalized);
-                  },
-                  child: const Text('Simpan'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-
-    controller.dispose();
-    if (result == null || !mounted) return;
-
-    if (result == '__RESET__') {
-      await ApiClient.setRuntimeOrigin(null);
-      if (!mounted) return;
-      SentraSnackbar.show(
-        'URL server dikembalikan ke bawaan: ${ApiClient.apiOrigin}',
-        context: context,
-        type: SentraSnackbarType.success,
-      );
-      return;
-    }
-
-    await ApiClient.setRuntimeOrigin(result);
-    if (!mounted) return;
-    SentraSnackbar.show(
-      'URL server diperbarui ke: ${ApiClient.apiOrigin}',
-      context: context,
-      type: SentraSnackbarType.success,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final topInset = MediaQuery.of(context).padding.top;
@@ -588,17 +494,11 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                           child: Column(
                             children: [
-                              GestureDetector(
-                                onLongPress: () {
-                                  HapticFeedback.mediumImpact();
-                                  _showServerUrlDialog();
-                                },
-                                child: Image.asset(
-                                  'assets/logo/Image.png',
-                                  width: 82,
-                                  height: 62,
-                                  fit: BoxFit.contain,
-                                ),
+                              Image.asset(
+                                'assets/logo/Image.png',
+                                width: 82,
+                                height: 62,
+                                fit: BoxFit.contain,
                               ),
                               const SizedBox(height: AppSpacing.md),
                               Text(

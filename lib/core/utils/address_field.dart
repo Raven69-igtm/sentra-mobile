@@ -165,7 +165,12 @@ class _AddressAutocompleteCustomState extends State<AddressAutocompleteCustom> {
           focusNode: focusNode,
           cursorColor: Colors.black,
           validator: widget.validator,
-          onChanged: (value) => _fetchSuggestions(value),
+          onChanged: (value) {
+            if (widget.controller != null && widget.controller!.text != value) {
+              widget.controller!.text = value;
+            }
+            _fetchSuggestions(value);
+          },
           keyboardType: TextInputType.text,
           decoration: InputDecoration(
             labelStyle: const TextStyle(

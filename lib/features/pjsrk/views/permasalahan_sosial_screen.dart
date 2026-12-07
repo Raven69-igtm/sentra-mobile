@@ -561,12 +561,12 @@ class _PermasalahanSosialScreenState extends State<PermasalahanSosialScreen> {
                 width: 64,
                 height: 64,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFE8F5E9),
+                  color: Color(0xFFFCEBDC),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.check_rounded,
-                  color: Color(0xFF2E7D32),
+                  color: Color(0xFFA84F0F),
                   size: 38,
                 ),
               ),

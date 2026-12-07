@@ -91,6 +91,29 @@ class _VerifyEmailOtpScreenState extends State<VerifyEmailOtpScreen> {
 
   String get _otpValue => _otpControllers.map((c) => c.text.trim()).join();
 
+  void _handleOtpChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.length > 1) {
+      for (var offset = 0; offset < digits.length && (index + offset) < 6; offset++) {
+        final target = _otpControllers[index + offset];
+        target.text = digits[offset];
+        target.selection = const TextSelection.collapsed(offset: 1);
+      }
+      final nextIndex = index + digits.length;
+      if (nextIndex < 6) {
+        _otpFocusNodes[nextIndex].requestFocus();
+      } else {
+        _otpFocusNodes[5].unfocus();
+      }
+      return;
+    }
+    if (digits.length == 1 && index < 5) {
+      _otpFocusNodes[index + 1].requestFocus();
+    } else if (digits.isEmpty && index > 0) {
+      _otpFocusNodes[index - 1].requestFocus();
+    }
+  }
+
   Future<void> _handleVerify() async {
     final otp = _otpValue;
     if (otp.length != 6 || !RegExp(r'^[0-9]{6}$').hasMatch(otp)) {
@@ -265,9 +288,9 @@ class _VerifyEmailOtpScreenState extends State<VerifyEmailOtpScreen> {
                                   focusNode: _otpFocusNodes[index],
                                   keyboardType: TextInputType.number,
                                   textAlign: TextAlign.center,
-                                  maxLength: 1,
                                   inputFormatters: [
                                     FilteringTextInputFormatter.digitsOnly,
+                                    LengthLimitingTextInputFormatter(6),
                                   ],
                                   style: AppTypography.title.copyWith(
                                     fontSize: 20,
@@ -283,13 +306,9 @@ class _VerifyEmailOtpScreenState extends State<VerifyEmailOtpScreen> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  onChanged: (value) {
-                                    if (value.isNotEmpty && index < 5) {
-                                      _otpFocusNodes[index + 1].requestFocus();
-                                    } else if (value.isEmpty && index > 0) {
-                                      _otpFocusNodes[index - 1].requestFocus();
-                                    }
-                                  },
+                                  onChanged:
+                                      (value) =>
+                                          _handleOtpChanged(index, value),
                                 ),
                               );
                             }),

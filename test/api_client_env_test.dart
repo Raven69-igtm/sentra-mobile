@@ -3,16 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentra/core/network/api_client.dart';
 import 'package:sentra/features/auth/repositories/login_repository.dart';
 import 'package:sentra/features/auth/services/google_auth_service.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
-  setUp(() async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    await ApiClient.setRuntimeOrigin(null);
-  });
-
-  tearDown(() async {
-    await ApiClient.setRuntimeOrigin(null);
+  tearDown(() {
     dotenv.testLoad(fileInput: '');
     ApiClient.syncBaseUrl();
   });
@@ -48,25 +41,6 @@ SENTRA_WS_URL=wss://ws.sentra.example.com/ws
     expect(ApiClient.apiOrigin, 'http://127.0.0.1:8000');
     expect(ApiClient.dio.options.baseUrl, 'http://127.0.0.1:8000/api');
     expect(ApiClient.wsUrl, 'ws://127.0.0.1:3021');
-  });
-
-  test('ApiClient runtime origin override menimpa .env dan dapat di-reset', () async {
-    dotenv.testLoad(
-      fileInput: 'SENTRA_API_ORIGIN=https://lama.trycloudflare.com\n',
-    );
-    await ApiClient.setRuntimeOrigin('https://sentra.abiyyuza.my.id/api/');
-
-    expect(ApiClient.hasRuntimeOrigin, isTrue);
-    expect(ApiClient.apiOrigin, 'https://sentra.abiyyuza.my.id');
-    expect(ApiClient.dio.options.baseUrl, 'https://sentra.abiyyuza.my.id/api');
-    expect(ApiClient.wsUrl, 'wss://sentra.abiyyuza.my.id/ws');
-
-    await ApiClient.loadRuntimeOrigin();
-    expect(ApiClient.apiOrigin, 'https://sentra.abiyyuza.my.id');
-
-    await ApiClient.setRuntimeOrigin(null);
-    expect(ApiClient.hasRuntimeOrigin, isFalse);
-    expect(ApiClient.apiOrigin, 'https://lama.trycloudflare.com');
   });
 
   test('LoginRepository.normalizeIdentifier menormalisasi format nomor HP dan menjaga email', () {

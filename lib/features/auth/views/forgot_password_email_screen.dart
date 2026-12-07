@@ -92,6 +92,29 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
 
   String get _otpValue => _otpControllers.map((c) => c.text.trim()).join();
 
+  void _handleOtpChanged(int index, String value) {
+    final digits = value.replaceAll(RegExp(r'\D'), '');
+    if (digits.length > 1) {
+      for (var offset = 0; offset < digits.length && (index + offset) < 6; offset++) {
+        final target = _otpControllers[index + offset];
+        target.text = digits[offset];
+        target.selection = const TextSelection.collapsed(offset: 1);
+      }
+      final nextIndex = index + digits.length;
+      if (nextIndex < 6) {
+        _otpFocusNodes[nextIndex].requestFocus();
+      } else {
+        _otpFocusNodes[5].unfocus();
+      }
+      return;
+    }
+    if (digits.length == 1 && index < 5) {
+      _otpFocusNodes[index + 1].requestFocus();
+    } else if (digits.isEmpty && index > 0) {
+      _otpFocusNodes[index - 1].requestFocus();
+    }
+  }
+
   Future<void> _handleSendOtp({bool isResend = false}) async {
     if (!isResend && !(_emailFormKey.currentState?.validate() ?? false)) return;
     if (_isLoading) return;
@@ -185,7 +208,14 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
   }
 
   Future<void> _handleResetPassword() async {
-    if (!(_passwordFormKey.currentState?.validate() ?? false)) return;
+    if (!(_passwordFormKey.currentState?.validate() ?? false)) {
+      SentraSnackbar.show(
+        'Kata sandi baru minimal 8 karakter dengan kombinasi huruf dan angka.',
+        context: context,
+        type: SentraSnackbarType.warning,
+      );
+      return;
+    }
     if (_isLoading) return;
 
     FocusScope.of(context).unfocus();
@@ -468,8 +498,10 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
                   focusNode: _otpFocusNodes[index],
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  maxLength: 1,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(6),
+                  ],
                   style: AppTypography.title.copyWith(fontSize: 20),
                   decoration: InputDecoration(
                     counterText: '',
@@ -480,13 +512,7 @@ class _ForgotPasswordEmailScreenState extends State<ForgotPasswordEmailScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onChanged: (value) {
-                    if (value.isNotEmpty && index < 5) {
-                      _otpFocusNodes[index + 1].requestFocus();
-                    } else if (value.isEmpty && index > 0) {
-                      _otpFocusNodes[index - 1].requestFocus();
-                    }
-                  },
+                  onChanged: (value) => _handleOtpChanged(index, value),
                 ),
               );
             }),

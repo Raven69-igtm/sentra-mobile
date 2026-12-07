@@ -21,10 +21,12 @@ import 'package:sentra/features/auth/views/widgets/password_strength_indicator.d
 import 'package:sentra/features/dashboard/views/beranda_screen.dart';
 import 'package:sentra/features/dashboard/views/widgets/stepper_tracking_widget.dart';
 import 'package:sentra/features/notification/controllers/notif_badge_provider.dart';
+import 'package:sentra/features/notification/views/notification_screen.dart';
 import 'package:sentra/features/pjsrk/views/laporan_sukses_screen.dart';
 import 'package:sentra/features/pjsrk/views/widgets/pjsrk_tracking_card.dart';
 import 'package:sentra/features/report/models/report_model.dart';
 import 'package:sentra/features/report/repositories/report_repository.dart';
+import 'package:sentra/features/report/views/pjsrk/widgets/pjsrk_quick_success_dialog.dart';
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -567,6 +569,8 @@ void main() {
       },
     );
   });
+
+  _registerNotificationDateTests();
 }
 
 class _FakeOtpPasswordRepository extends OtpPasswordRepository {
@@ -627,4 +631,71 @@ class _FakeRegisterRepository extends RegisterRepository {
       jeniskelamin: 'Pria',
     );
   }
+}
+
+void _registerNotificationDateTests() {
+  group('NotificationPage.formatRelativeDate', () {
+    test('mengonversi timestamp UTC tanpa Z dari server ke waktu lokal', () {
+      final now = DateTime(2026, 12, 5, 19, 39, 10);
+      final utcNow = now.toUtc();
+      String two(int n) => n.toString().padLeft(2, '0');
+      final serverMysqlUtc =
+          '${utcNow.year}-${two(utcNow.month)}-${two(utcNow.day)} '
+          '${two(utcNow.hour)}:${two(utcNow.minute)}:${two(utcNow.second)}';
+
+      expect(
+        NotificationPage.formatRelativeDate(serverMysqlUtc, now: now),
+        'Baru saja',
+      );
+    });
+
+    test('menghitung selisih jam dengan benar untuk ISO-8601 UTC berakhiran Z', () {
+      final now = DateTime(2026, 12, 5, 19, 39, 10);
+      final twoHoursAgoUtc = now.subtract(const Duration(hours: 2)).toUtc();
+
+      expect(
+        NotificationPage.formatRelativeDate(
+          twoHoursAgoUtc.toIso8601String(),
+          now: now,
+        ),
+        '2 jam lalu',
+      );
+    });
+
+    test('safeguard fallback ketika server mengirim timestamp lokal tanpa offset', () {
+      final now = DateTime(2026, 12, 5, 19, 39, 10);
+      String two(int n) => n.toString().padLeft(2, '0');
+      final localNaive =
+          '${now.year}-${two(now.month)}-${two(now.day)} '
+          '${two(now.hour)}:${two(now.minute)}:${two(now.second)}';
+
+      expect(
+        NotificationPage.formatRelativeDate(localNaive, now: now),
+        'Baru saja',
+      );
+    });
+  });
+
+  group('PjsrkQuickSuccessDialog', () {
+    testWidgets('merender judul, badge ID Laporan, dan tombol Salin ID & Selesai', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildSentraTheme(),
+          home: Scaffold(
+            body: PjsrkQuickSuccessDialog(
+              reportId: 'RKN999',
+              onFinish: () {},
+            ),
+          ),
+        ),
+      );
+
+      await tester.pump();
+      expect(find.text('Laporan Terkirim'), findsOneWidget);
+      expect(find.text('ID Laporan: RKN999'), findsOneWidget);
+      expect(find.text('Salin ID & Selesai'), findsOneWidget);
+    });
+  });
 }

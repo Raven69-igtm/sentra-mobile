@@ -60,7 +60,7 @@ class NotificationRepository {
       final notification = {
         'title': message.notification!.title ?? 'Notifikasi Baru',
         'message': message.notification!.body ?? 'Pesan baru diterima',
-        'date': DateTime.now().toIso8601String(),
+        'date': DateTime.now().toUtc().toIso8601String(),
         'id_laporan': message.data['id_laporan']?.toString() ?? '',
         'source':
             message.data['source'] ??

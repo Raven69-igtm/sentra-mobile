@@ -63,29 +63,34 @@ class PasswordStrengthIndicator extends StatelessWidget {
             }),
           ),
           const SizedBox(height: 6),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Kekuatan sandi: $label',
-                key: const Key('password_strength_label'),
-                style: AppTypography.caption.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w700,
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 2,
+              children: [
+                Text(
+                  'Kekuatan sandi: $label',
+                  key: const Key('password_strength_label'),
+                  style: AppTypography.caption.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              Text(
-                meetsMinimumPolicy(password)
-                    ? 'Syarat terpenuhi'
-                    : 'Min. 8 karakter (huruf & angka)',
-                style: AppTypography.caption.copyWith(
-                  color:
-                      meetsMinimumPolicy(password)
-                          ? AppColors.success
-                          : AppColors.textSecondary,
+                Text(
+                  meetsMinimumPolicy(password)
+                      ? 'Syarat terpenuhi'
+                      : 'Min. 8 karakter (huruf & angka)',
+                  style: AppTypography.caption.copyWith(
+                    color:
+                        meetsMinimumPolicy(password)
+                            ? AppColors.success
+                            : AppColors.textSecondary,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

@@ -166,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         type: SentraSnackbarType.success,
       );
     } on ApiException catch (e) {
+      await GoogleAuthService().signOut();
       if (!mounted) return;
       setState(() => isLinkingGoogle = false);
       SentraSnackbar.show(
@@ -174,6 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         type: SentraSnackbarType.error,
       );
     } catch (_) {
+      await GoogleAuthService().signOut();
       if (!mounted) return;
       setState(() => isLinkingGoogle = false);
       SentraSnackbar.show(

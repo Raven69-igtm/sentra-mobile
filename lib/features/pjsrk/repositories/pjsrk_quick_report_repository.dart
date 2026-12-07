@@ -13,7 +13,7 @@ class PjsrkQuickReportRepository {
   static const String layananPermasalahan = 'permasalahan_sosial';
 
   Future<String> kirim({
-    required int idAkun,
+    int? idAkun,
     required String layanan,
     required String nama,
     required String telepon,
@@ -22,7 +22,7 @@ class PjsrkQuickReportRepository {
     required String deskripsi,
   }) async {
     final response = await ApiClient.postRequest(Endpoints.pjsrkCepat, {
-      'id_akun': idAkun,
+      if (idAkun != null && idAkun > 0) 'id_akun': idAkun,
       'layanan': layanan,
       'nama': nama.trim(),
       'telepon': telepon.trim(),
