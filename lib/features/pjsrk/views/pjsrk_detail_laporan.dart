@@ -199,18 +199,33 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
       }).toList();
     }
 
-    // Fallback sesuai desain Figma
+    // Fallback selaras dengan status aktual laporan dari server
     final created = widget.laporan.createdAt;
-    final fmt = DateFormat('d MMM yyyy', 'id_ID');
     final fmtTime = DateFormat('d MMM yyyy, HH:mm', 'id_ID');
 
     final status = widget.laporan.status.toLowerCase();
     final isSelesai = status.contains('selesai');
+    final isDitolak = status.contains('tolak');
     final isProses = status.contains('proses') ||
         status.contains('tindak') ||
         status == 'diterima' ||
         status == 'diproses';
-    final isVerifikasi = status.contains('verifikasi') || status == 'dikirim';
+    final isVerified = isProses || isSelesai;
+
+    if (isDitolak) {
+      return [
+        _TimelineStep(
+          title: 'Laporan diterima',
+          subtitle: fmtTime.format(created),
+          isDone: true,
+        ),
+        const _TimelineStep(
+          title: 'Ditolak petugas',
+          subtitle: 'Laporan tidak dapat ditindaklanjuti',
+          isDone: true,
+        ),
+      ];
+    }
 
     return [
       _TimelineStep(
@@ -220,14 +235,16 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
       ),
       _TimelineStep(
         title: 'Diverifikasi petugas',
-        subtitle:
-            '${fmt.format(created.add(const Duration(hours: 5)))}, 14:30 · Data dinyatakan valid',
-        isDone: !isVerifikasi,
+        subtitle: isVerified
+            ? 'Data telah diverifikasi petugas'
+            : 'Menunggu verifikasi',
+        isDone: isVerified,
       ),
       _TimelineStep(
         title: 'Survei lapangan',
-        subtitle:
-            '${fmt.format(created.add(const Duration(days: 2)))} · Tim TAGANA mengunjungi lokasi',
+        subtitle: isSelesai
+            ? 'Survei lapangan telah selesai'
+            : (isProses ? 'Sedang ditindaklanjuti di lapangan' : 'Menunggu'),
         isDone: isProses || isSelesai,
       ),
       _TimelineStep(
@@ -237,8 +254,7 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
       ),
       _TimelineStep(
         title: 'Selesai',
-        subtitle:
-            isSelesai ? fmt.format(created.add(const Duration(days: 5))) : '',
+        subtitle: isSelesai ? 'Laporan telah selesai ditangani' : '',
         isDone: isSelesai,
       ),
     ];
@@ -285,6 +301,17 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
                             const SizedBox(height: 12),
                             _buildTimeline(),
                             const SizedBox(height: 18),
+                            const Text(
+                              'Lampiran foto',
+                              style: TextStyle(
+                                color: _textDark,
+                                fontSize: 12,
+                                fontFamily: 'Mulish',
+                                fontWeight: FontWeight.w800,
+                                height: 1.5,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             _buildPhotoPlaceholders(),
                             const SizedBox(height: 28),
                           ],
@@ -513,12 +540,31 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
     final List<String> urls = _fotoUrls;
 
     if (urls.isEmpty) {
-      return Row(
-        children: [
-          _placeholderBox(const Color(0xFFD7E4EE), const Color(0xFFB6C9D8)),
-          const SizedBox(width: 8),
-          _placeholderBox(const Color(0xFFC8D8C0), const Color(0xFF9DB892)),
-        ],
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF7F8FA),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE5E9EE)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.photo_outlined, size: 18, color: _textGrey),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Tidak ada foto yang dilampirkan',
+                style: TextStyle(
+                  color: _textGrey,
+                  fontSize: 12,
+                  fontFamily: 'Mulish',
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
@@ -621,21 +667,6 @@ class _DetailLaporanScreenState extends State<DetailLaporanScreen> {
         Icons.broken_image_outlined,
         size: 22,
         color: Color(0xFFC7283A),
-      ),
-    );
-  }
-
-  Widget _placeholderBox(Color c1, Color c2) {
-    return Container(
-      width: 72,
-      height: 72,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [c1, c2],
-        ),
-        borderRadius: BorderRadius.circular(12),
       ),
     );
   }

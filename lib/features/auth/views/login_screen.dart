@@ -80,6 +80,7 @@ class _LoginPageState extends State<LoginPage> {
     UserModel activeUser, {
     String? customWelcomeMessage,
   }) async {
+    //! [LOGIC] Simpan user aktif ke Provider, daftarkan token FCM ke backend, simpan sesi lokal, lalu buka HomeScreen.
     Provider.of<UserProvider>(context, listen: false).setUser(activeUser);
 
     try {
@@ -98,6 +99,7 @@ class _LoginPageState extends State<LoginPage> {
       context: context,
       type: SentraSnackbarType.success,
     );
+    //! [LOGIC] Hapus seluruh riwayat halaman sebelumnya (pushAndRemoveUntil) agar user tidak bisa kembali ke Login.
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const HomeScreen(initialIndex: 0)),
@@ -106,10 +108,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleSignIn() async {
+    //! [LOGIC] Validasi input form login dulu sebelum memanggil API.
     if (!(_signInFormKey.currentState?.validate() ?? false)) return;
 
     setState(() => isLoading = true);
 
+    //! [LOGIC] Normalisasi nomor HP/email lalu kirim request login melalui LoginController.
     final loginController = Provider.of<LoginController>(
       context,
       listen: false,
@@ -123,6 +127,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => isLoading = false);
 
     if (!success) {
+      //! [LOGIC] Jika akun terblokir EMAIL_NOT_VERIFIED, arahkan ke VerifyEmailOtpScreen untuk verifikasi OTP 6 digit.
       if (loginController.errorCode == 'EMAIL_NOT_VERIFIED' &&
           loginController.unverifiedEmail != null &&
           loginController.unverifiedEmail!.isNotEmpty) {
@@ -239,10 +244,12 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _handleGoogleSignIn({bool fromRegisterTab = false}) async {
+    //! [LOGIC] Guard anti double-tap saat proses autentikasi sedang berjalan.
     if (isGoogleLoading || isLoading || isRegistering) return;
     setState(() => isGoogleLoading = true);
 
     try {
+      //! [LOGIC] Ambil idToken/accessToken lewat GoogleAuthService (native Account Picker).
       final tokens = await _googleAuthService.signIn();
       if (!mounted) return;
       if (tokens == null) {
@@ -259,6 +266,7 @@ class _LoginPageState extends State<LoginPage> {
         return;
       }
 
+      //! [LOGIC] Verifikasi token Google ke backend SENTRA dan tukarkan menjadi sesi Sanctum.
       final loginController = Provider.of<LoginController>(
         context,
         listen: false,
@@ -278,6 +286,7 @@ class _LoginPageState extends State<LoginPage> {
         await _googleAuthService.signOut();
         if (!mounted) return;
 
+        //! [LOGIC] Jika akun Google belum terdaftar di DB, arahkan ke form Daftar dengan nama & email terisi otomatis.
         if (loginController.errorCode == 'ACCOUNT_NOT_REGISTERED' &&
             loginController.googlePrefill != null) {
           final prefill = loginController.googlePrefill!;

@@ -138,11 +138,13 @@ class LaporanController extends ChangeNotifier {
   /// Kegagalan dilempar sebagai [LaporanException] berisi pesan yang
   /// aman untuk ditampilkan ke pengguna (tanpa detail internal server).
   Future<dynamic> createReport(Map<String, dynamic> laporanData) async {
+    //! [LOGIC] Set loading lalu kirim payload laporan PPA ke server melalui LaporanRepository.
     try {
       _isLoading = true;
       _errorMessage = '';
       notifyListeners();
       final hasil = await _laporanRepo.postReport(laporanData);
+      //! [LOGIC] Wajib pastikan respons bernilai success == true sebelum dianggap tersimpan di database.
       final bool terkonfirmasi = hasil is Map && hasil['success'] == true;
       if (!terkonfirmasi) {
         throw LaporanException(
@@ -153,6 +155,7 @@ class LaporanController extends ChangeNotifier {
     } on LaporanException {
       rethrow;
     } on ApiException catch (e) {
+      //! [LOGIC] Petakan error HTTP (422, 401/403, 500) menjadi LaporanException yang ramah pengguna.
       final pesan = _pesanErrorDariApi(e);
       _errorMessage = pesan;
       throw LaporanException(pesan);
@@ -170,6 +173,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   String _pesanErrorDariApi(ApiException e) {
+    //! [LOGIC] Ambil detail error validasi Laravel (422) kolom pertama jika ada, lalu mapping kode status HTTP.
     if (e.statusCode == 422 && e.errors != null && e.errors!.isNotEmpty) {
       final first = e.errors!.values.first;
       final detail =
@@ -197,6 +201,7 @@ class LaporanController extends ChangeNotifier {
   }
 
   String _pesanErrorDariDio(DioException e) {
+    //! [LOGIC] Tangani timeout koneksi / jaringan terputus sebelum memeriksa status HTTP DioException.
     switch (e.type) {
       case DioExceptionType.connectionTimeout:
       case DioExceptionType.sendTimeout:

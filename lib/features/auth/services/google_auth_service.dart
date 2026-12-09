@@ -32,6 +32,7 @@ class GoogleAuthService {
   /// 2. `GOOGLE_WEB_CLIENT_ID` di file `.env`
   @visibleForTesting
   static String resolveWebClientId() {
+    //! [LOGIC] Prioritas Web Client ID: build flag --dart-define dulu, lalu fallback file .env.
     final override = _webClientIdOverride.trim();
     if (override.isNotEmpty) return override;
     if (!dotenv.isInitialized) return '';
@@ -47,6 +48,7 @@ class GoogleAuthService {
       );
     }
 
+    //! [LOGIC] Android wajib memakai serverClientId agar Google SDK menghasilkan idToken untuk diverifikasi Laravel.
     return GoogleSignIn(
       scopes: const ['email', 'profile'],
       clientId: kIsWeb ? webClientId : null,
@@ -62,6 +64,7 @@ class GoogleAuthService {
   /// akun lama yang sempat ditolak (mis. akun admin web HTTP 403) secara diam-diam.
   Future<GoogleAuthTokens?> signIn({bool forceAccountPicker = true}) async {
     final googleSignIn = _createClient();
+    //! [LOGIC] Bersihkan sesi Google lokal dulu supaya dialog pilih akun selalu muncul dan tidak auto-pilih akun lama.
     if (forceAccountPicker) {
       try {
         await googleSignIn.signOut();
@@ -70,6 +73,7 @@ class GoogleAuthService {
       }
     }
 
+    //! [LOGIC] Buka pemilih akun Google lalu ambil accessToken & idToken; return null jika user menekan batal.
     final GoogleSignInAccount? account = await googleSignIn.signIn();
     if (account == null) return null;
 

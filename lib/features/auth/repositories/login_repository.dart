@@ -41,6 +41,7 @@ class LoginRepository {
   /// - Nomor HP dibersihkan dari spasi/tanda hubung dan awalan `+62`/`62`
   ///   diubah menjadi `0` (mis. `+62 812-3456-7890` -> `081234567890`).
   static String normalizeIdentifier(String raw) {
+    //! [LOGIC] Email dibiarkan apa adanya (hanya trim); nomor HP dibersihkan & awalan +62/62 diubah ke 0.
     final trimmed = raw.trim();
     if (trimmed.isEmpty || trimmed.contains('@')) {
       return trimmed;
@@ -57,6 +58,7 @@ class LoginRepository {
   }
 
   Future<UserModel> login(String identifier, String password) async {
+    //! [LOGIC] Normalisasi nomor/email lalu kirim POST /auth/login ke Laravel.
     final normalized = normalizeIdentifier(identifier);
     final response = await ApiClient.postRequest(Endpoints.login, {
       'identifier': normalized,
@@ -66,6 +68,7 @@ class LoginRepository {
 
     final data = response.data;
     if (data is Map && data['user'] is Map) {
+      //! [LOGIC] Simpan token Sanctum terenkripsi di AkunPrefs & pasang otomatis ke header ApiClient.
       final token = data['token'];
       if (token is String && token.isNotEmpty) {
         await AkunPrefs.simpanToken(token);
@@ -89,6 +92,7 @@ class LoginRepository {
     String? accessToken,
     String? idToken,
   }) async {
+    //! [LOGIC] Strict login Google via POST /auth/google: hanya akun terdaftar yang lolos & dapat token Sanctum.
     final response = await ApiClient.postRequest(Endpoints.googleLogin, {
       if (accessToken != null && accessToken.isNotEmpty)
         'access_token': accessToken,
@@ -97,6 +101,7 @@ class LoginRepository {
 
     final data = response.data;
     if (data is Map && data['user'] is Map) {
+      //! [LOGIC] Simpan token Sanctum hasil verifikasi OAuth Google ke storage lokal & ApiClient.
       final token = data['token'];
       if (token is String && token.isNotEmpty) {
         await AkunPrefs.simpanToken(token);
@@ -141,6 +146,7 @@ class LoginRepository {
 
   /// Logout server-side: mencabut token Sanctum aktif (atau seluruh perangkat).
   Future<void> logoutServer({bool allDevices = false}) async {
+    //! [LOGIC] Cabut token Sanctum di backend agar sesi tidak bisa dipakai ulang; abaikan error bila offline.
     try {
       await ApiClient.postRequest(
         allDevices ? Endpoints.logoutAll : Endpoints.logout,

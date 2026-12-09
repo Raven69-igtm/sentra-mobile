@@ -123,6 +123,7 @@ class _LaporanPageState extends State<LaporanPage> {
   }
 
   void _nextStep() {
+    //! [LOGIC] Wizard 3 langkah (1: Data Diri, 2: Kronologi, 3: Tanggal & Lokasi) — validasi step aktif sebelum lanjut.
     bool isValid = false;
     switch (_currentStep) {
       case 1:
@@ -141,6 +142,7 @@ class _LaporanPageState extends State<LaporanPage> {
       setState(() {
         if (_currentStep < 3) _currentStep++;
       });
+      //! [LOGIC] Saat pertama masuk langkah 3, isi tanggal hari ini & ambil titik lokasi GPS otomatis.
       if (enteringIncidentDetails) {
         _initializeIncidentDateAndLocation();
       }
@@ -148,6 +150,7 @@ class _LaporanPageState extends State<LaporanPage> {
   }
 
   Future<void> _initializeIncidentDateAndLocation() async {
+    //! [LOGIC] Set tanggal kejadian default ke hari ini dan cegah request GPS berulang jika lokasi sudah terisi.
     final now = DateTime.now();
     _waktuKejadian ??= now;
     if (_tanggalController.text.isEmpty) {
@@ -161,6 +164,7 @@ class _LaporanPageState extends State<LaporanPage> {
 
     setState(() => _isFetchingLocation = true);
     try {
+      //! [LOGIC] Cek GPS aktif & izin lokasi via Geolocator, lalu konversi koordinat ke alamat via Nominatim (externalDio).
       if (!await Geolocator.isLocationServiceEnabled()) {
         CustomSnackbar.show(
           'GPS tidak aktif. Silakan isi lokasi kejadian secara manual.',
@@ -369,6 +373,7 @@ class _LaporanPageState extends State<LaporanPage> {
 
   // Validator untuk Form 1: Data Diri
   bool _validateForm1() {
+    //! [LOGIC] Validasi wajib step 1: NIK harus 16 digit, nama/telp/alamat/hubungan wajib isi, plus cek penerima jika berbeda.
     if (_nikform1.text.trim().isEmpty) {
       CustomSnackbar.show("Mohon isi NIK", warna: Colors.red);
       return false;
@@ -425,6 +430,7 @@ class _LaporanPageState extends State<LaporanPage> {
 
   // Validator untuk Form 2: Kronologi Kejadian
   bool _validateForm2() {
+    //! [LOGIC] Validasi step 2: kronologi kejadian wajib diisi sebelum lanjut ke tanggal & lokasi.
     if (_kronologiform4.text.trim().isEmpty) {
       CustomSnackbar.show("Mohon isi kronologi kejadian", warna: Colors.red);
       return false;
@@ -434,6 +440,7 @@ class _LaporanPageState extends State<LaporanPage> {
 
   // Validator untuk Form 3: Tanggal & Lokasi Kejadian
   bool _validateForm3() {
+    //! [LOGIC] Validasi step 3: tanggal & lokasi kejadian wajib diisi sebelum membuka pratinjau kirim.
     if (_tanggalController.text.trim().isEmpty) {
       CustomSnackbar.show("Mohon pilih tanggal kejadian", warna: Colors.red);
       return false;
@@ -761,6 +768,7 @@ class _LaporanPageState extends State<LaporanPage> {
   /// Satu sumber pembentukan payload PPA: tiap pihak diambil dari state-nya
   /// masing-masing dan hanya berisi kunci yang diterima backend.
   Map<String, dynamic> _buildLaporanPayload(int? idAkun) {
+    //! [LOGIC] Susun payload JSON bertingkat sesuai kontrak Laravel: detail_pelapor, detail_penerima_manfaat, detail_kasus, plus anak/terlapor opsional.
     final pelaporNik = _nikform1.text.trim();
     final pelaporNama = _namaform1.text.trim();
     final pelaporTelepon = _telpform1.text.trim();
@@ -852,6 +860,7 @@ class _LaporanPageState extends State<LaporanPage> {
   }
 
   void _showPreviewDialog() async {
+    //! [LOGIC] Validasi step 3 lalu bentuk payload lengkap dari UserProvider.idAkun dan tampilkan dialog pratinjau sebelum kirim.
     if (!_validateForm3()) return;
 
     final userProvider = Provider.of<UserProvider>(context, listen: false);
@@ -1089,11 +1098,13 @@ class _LaporanPageState extends State<LaporanPage> {
                                       isSending
                                           ? null
                                           : () async {
+                                            //! [LOGIC] Guard anti double-submit: cegah klik ganda saat request POST sedang berjalan.
                                             if (sending.value) return;
                                             submitError.value = null;
                                             sending.value = true;
 
                                             try {
+                                              //! [LOGIC] Kirim laporan PPA via LaporanController.createReport dengan batas waktu 30 detik.
                                               await laporanController
                                                   .createReport(laporanData)
                                                   .timeout(
@@ -1104,6 +1115,7 @@ class _LaporanPageState extends State<LaporanPage> {
                                                 return;
                                               }
 
+                                              //! [LOGIC] Jika sukses: tutup dialog pratinjau, bersihkan form, lalu tampilkan notifikasi berhasil.
                                               Navigator.of(dialogContext).pop();
                                               _resetForm();
                                               CustomSnackbar.show(

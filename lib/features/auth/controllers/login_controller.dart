@@ -27,16 +27,19 @@ class LoginController with ChangeNotifier {
   }
 
   Future<bool> login(String identifier, String password) async {
+    //! [LOGIC] Aktifkan state loading & bersihkan error lama sebelum kirim kredensial ke server.
     _isLoading = true;
     _resetErrorState();
     notifyListeners();
 
     try {
+      //! [LOGIC] Autentikasi lewat LoginRepository; bila sukses, simpan UserModel aktif.
       _user = await _loginRepository.login(identifier, password);
       return true;
     } on ApiException catch (e) {
       _errorMessage = e.message;
       _errorCode = e.errorCode;
+      //! [LOGIC] Jika akun belum verifikasi email, simpan alamat email agar UI bisa arahkan ke layar OTP.
       if (e.errorCode == 'EMAIL_NOT_VERIFIED') {
         _unverifiedEmail = e.payload?['email']?.toString();
       }
@@ -45,6 +48,7 @@ class LoginController with ChangeNotifier {
       _errorMessage = 'Login gagal. Silakan coba lagi.';
       return false;
     } finally {
+      //! [LOGIC] Pastikan spinner loading berhenti dan UI diperbarui baik saat sukses maupun gagal.
       _isLoading = false;
       notifyListeners();
     }
@@ -54,11 +58,13 @@ class LoginController with ChangeNotifier {
     String? accessToken,
     String? idToken,
   }) async {
+    //! [LOGIC] Mulai loading dan reset state prefill/error sebelum verifikasi token Google ke backend.
     _isLoading = true;
     _resetErrorState();
     notifyListeners();
 
     try {
+      //! [LOGIC] Kirim idToken/accessToken Google ke Laravel untuk diverifikasi & ditukar token Sanctum.
       _user = await _loginRepository.loginWithGoogle(
         accessToken: accessToken,
         idToken: idToken,
@@ -67,6 +73,7 @@ class LoginController with ChangeNotifier {
     } on ApiException catch (e) {
       _errorMessage = e.message;
       _errorCode = e.errorCode;
+      //! [LOGIC] Jika email Google belum terdaftar (404), tangkap GooglePrefillData untuk pra-isi form Daftar.
       if (e.errorCode == 'ACCOUNT_NOT_REGISTERED') {
         _googlePrefill = GooglePrefillData.fromPayload(e.payload);
       }

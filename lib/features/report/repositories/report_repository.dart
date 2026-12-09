@@ -97,6 +97,7 @@ class LaporanRepository {
 
   /// Mengirim laporan ke backend dan mengembalikan isi respons ({success, message, data}).
   Future<dynamic> postReport(Map<String, dynamic> laporanData) async {
+    //! [LOGIC] Kirim JSON laporan PPA ke POST /api/post-report lewat ApiClient (otomatis bawa Bearer token).
     final response = await ApiClient.postRequest(
       Endpoints.postReport,
       laporanData,

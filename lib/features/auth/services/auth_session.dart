@@ -43,6 +43,7 @@ class AuthSession {
   /// - Gagal jaringan: sesi lokal tetap dipakai agar aplikasi bisa dibuka
   ///   offline; error data akan ditampilkan oleh masing-masing fitur.
   static Future<UserModel?> restore() async {
+    //! [LOGIC] Cek data akun & token Sanctum tersimpan di storage lokal saat aplikasi baru dibuka.
     final cached = await restoreCached();
     if (cached == null) {
       await clear();
@@ -50,6 +51,7 @@ class AuthSession {
     }
 
     try {
+      //! [LOGIC] Validasi ulang token ke server (GET /user) lalu perbarui data profil lokal jika masih aktif.
       final fresh = await refreshProfile();
       if (fresh == null) {
         await clear();
@@ -58,12 +60,14 @@ class AuthSession {
       await persist(fresh);
       return fresh;
     } on ApiException catch (e) {
+      //! [LOGIC] Jika token ditolak/dicabut server (401/403/404), hapus sesi agar user login ulang.
       if (e.statusCode == 401 || e.statusCode == 403 || e.statusCode == 404) {
         await clear();
         return null;
       }
       return cached;
     } catch (_) {
+      //! [LOGIC] Jika perangkat offline / gagal jaringan, tetap pakai sesi cache agar app bisa terbuka.
       return cached;
     }
   }
@@ -71,6 +75,7 @@ class AuthSession {
   /// Mengambil data akun terbaru dari `GET /user` menggunakan token Sanctum aktif.
   /// Mengembalikan `null` bila sesi tidak valid (401/403/404).
   static Future<UserModel?> refreshProfile([String? _legacyNotelp]) async {
+    //! [LOGIC] Pastikan token Sanctum tersedia lalu pasang di ApiClient sebelum validasi ke GET /user (timeout 5 detik).
     final token = ApiClient.authToken ?? await AkunPrefs.getToken();
     if (token == null || token.isEmpty) {
       return null;
