@@ -1,16 +1,17 @@
 import 'dart:async';
 
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:sentra/core/network/api_client.dart';
 import 'package:sentra/core/network/api_exception.dart';
 import 'package:sentra/core/network/endpoints.dart';
 import 'package:sentra/features/auth/controllers/ganti_nomor_controller.dart';
+import 'package:sentra/features/auth/preferences/account_prefs.dart';
+import 'package:sentra/features/auth/repositories/login_repository.dart';
+import 'package:sentra/features/auth/services/auth_session.dart';
 import 'package:sentra/core/utils/app_colors.dart';
 import 'package:sentra/core/utils/custom_snackbar.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:sentra/core/utils/custom_text_field.dart';
 
 class GantiNomorScreen extends StatefulWidget {
   const GantiNomorScreen({super.key});
@@ -25,6 +26,7 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
   final TextEditingController securityAnswerController =
       TextEditingController();
   final TextEditingController newPhoneController = TextEditingController();
+  final TextEditingController passwordController = TextEditingController();
 
   @override
   void dispose() {
@@ -32,6 +34,7 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
     oldPhoneController.dispose();
     securityAnswerController.dispose();
     newPhoneController.dispose();
+    passwordController.dispose();
     super.dispose();
   }
 
@@ -218,7 +221,6 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
     final int debounceTime = 500;
     CancelToken? cancelToken;
     bool isLoadingQuestion = false;
-    bool isAnswerVerified = false;
     bool isVerifying = false;
 
     Future<void> fetchEmergencyQuestion(
@@ -314,7 +316,6 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
 
         final data = response.data;
         if (response.statusCode == 200) {
-          isAnswerVerified = true;
           return true;
         } else {
           FocusScope.of(context).unfocus();
@@ -897,19 +898,12 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
         );
       },
     );
-
-    @override
-    void dispose() {
-      cancelToken?.cancel();
-      debounceTimer?.cancel();
-      oldPhoneController.dispose();
-      securityAnswerController.dispose();
-      super.dispose();
-    }
   }
 
   void _showNewPhoneDialog(BuildContext context) {
+    final screenContext = context;
     bool isUpdating = false;
+    bool obscurePassword = true;
 
     showDialog(
       context: context,
@@ -1132,6 +1126,102 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
                             },
                           ),
                         ),
+                        SizedBox(height: 12),
+
+                        // Kata sandi akun diperlukan untuk membuka sesi sementara
+                        // ke server, karena endpoint ganti nomor wajib terautentikasi.
+                        Container(
+                          decoration: BoxDecoration(
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.grey.withOpacity(0.1),
+                                spreadRadius: 1,
+                                blurRadius: 8,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: TextField(
+                            cursorColor: Warna.backgroundIjo,
+                            controller: passwordController,
+                            keyboardType: TextInputType.visiblePassword,
+                            obscureText: obscurePassword,
+                            enabled: !isUpdating,
+                            style: TextStyle(
+                              fontFamily: "Mulish",
+                              fontSize: 15,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            decoration: InputDecoration(
+                              labelText: 'Kata Sandi Akun',
+                              hintText: 'Masukkan kata sandi Anda',
+                              labelStyle: TextStyle(
+                                fontFamily: "Mulish",
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade600,
+                              ),
+                              hintStyle: TextStyle(
+                                fontFamily: 'Mulish',
+                                fontSize: 13,
+                                color: Colors.grey.shade400,
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: Colors.grey.shade300,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: Colors.grey.shade300,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: Warna.backgroundIjo,
+                                  width: 2,
+                                ),
+                              ),
+                              disabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: BorderSide(
+                                  color: Colors.grey.shade200,
+                                ),
+                              ),
+                              prefixIcon: Icon(
+                                Icons.lock_outline_rounded,
+                                color: Colors.grey.shade500,
+                              ),
+                              suffixIcon: IconButton(
+                                onPressed:
+                                    isUpdating
+                                        ? null
+                                        : () {
+                                          setStateDialog(() {
+                                            obscurePassword = !obscurePassword;
+                                          });
+                                        },
+                                icon: Icon(
+                                  obscurePassword
+                                      ? Icons.visibility_rounded
+                                      : Icons.visibility_off_rounded,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 14,
+                              ),
+                            ),
+                            onChanged: (value) {
+                              setStateDialog(() {});
+                            },
+                          ),
+                        ),
                         SizedBox(height: 16),
 
                         if (newPhoneController.text.isNotEmpty)
@@ -1314,48 +1404,169 @@ class _GantiNomorScreenState extends State<GantiNomorScreen> {
                                                   .isNotEmpty &&
                                               !isUpdating)
                                           ? () async {
+                                            final oldPhone =
+                                                LoginRepository
+                                                    .normalizeIdentifier(
+                                                      oldPhoneController.text,
+                                                    );
+                                            final newPhone =
+                                                LoginRepository
+                                                    .normalizeIdentifier(
+                                                      newPhoneController.text,
+                                                    );
+                                            final password =
+                                                passwordController.text;
+
+                                            if (password.isEmpty) {
+                                              CustomSnackbar.show(
+                                                'Masukkan kata sandi akun Anda untuk melanjutkan',
+                                                warna: Colors.orange,
+                                                tinggi: 100,
+                                                icon:
+                                                    Icons.warning_amber_rounded,
+                                              );
+                                              return;
+                                            }
+
                                             setStateDialog(() {
                                               isUpdating = true;
                                             });
 
                                             FocusScope.of(context).unfocus();
 
+                                            // Endpoint ganti nomor mewajibkan sesi
+                                            // Sanctum. Karena fitur dibuka dari
+                                            // halaman login, buka sesi sementara
+                                            // dengan nomor lama + kata sandi.
+                                            bool authenticated = false;
+                                            bool dialogClosed = false;
+
+                                            // Simpan sesi yang mungkin sudah ada agar
+                                            // tidak ikut terhapus oleh sesi sementara.
+                                            String? previousToken = ApiClient.authToken;
+                                            if (previousToken == null ||
+                                                previousToken.isEmpty) {
+                                              try {
+                                                previousToken =
+                                                    await AkunPrefs.getToken();
+                                              } catch (_) {
+                                                previousToken = null;
+                                              }
+                                            }
+
+                                            Future<void> endTemporarySession() async {
+                                              if (!authenticated) return;
+                                              authenticated = false;
+                                              try {
+                                                await LoginRepository()
+                                                    .logoutServer();
+                                              } catch (_) {}
+                                              if (previousToken != null &&
+                                                  previousToken.isNotEmpty) {
+                                                try {
+                                                  await AkunPrefs.simpanToken(
+                                                    previousToken,
+                                                  );
+                                                } catch (_) {}
+                                                ApiClient.setAuthToken(
+                                                  previousToken,
+                                                );
+                                              } else {
+                                                try {
+                                                  await AuthSession.clear();
+                                                } catch (_) {}
+                                              }
+                                            }
+
                                             try {
+                                              final authUser =
+                                                  await LoginRepository().login(
+                                                    oldPhone,
+                                                    password,
+                                                  );
+                                              authenticated = true;
+
+                                              final authPhone =
+                                                  LoginRepository
+                                                      .normalizeIdentifier(
+                                                        authUser.notelp ?? '',
+                                                      );
+                                              if (authPhone.isNotEmpty &&
+                                                  authPhone != oldPhone) {
+                                                throw ApiException(
+                                                  message:
+                                                      'Nomor telepon lama tidak sesuai dengan akun yang masuk.',
+                                                );
+                                              }
+
+                                              if (!context.mounted) return;
                                               final controller = Provider.of<
                                                 GantiNomorController
                                               >(context, listen: false);
 
                                               await controller.gantiNomor(
-                                                oldPhoneController.text,
-                                                newPhoneController.text,
-                                                securityAnswerController.text,
+                                                oldPhone,
+                                                newPhone,
+                                                securityAnswerController.text
+                                                    .trim(),
                                               );
 
                                               // Clear controllers
                                               oldPhoneController.clear();
                                               securityAnswerController.clear();
                                               newPhoneController.clear();
+                                              passwordController.clear();
+
+                                              // Selesaikan pencabutan sesi sementara
+                                              // sebelum kembali ke halaman login agar
+                                              // tidak menghapus sesi login berikutnya.
+                                              await endTemporarySession();
 
                                               CustomSnackbar.show(
-                                                'Nomor telepon berhasil diperbarui! 🎉',
+                                                'Nomor telepon berhasil diperbarui menjadi $newPhone 🎉',
                                                 tinggi: 100,
                                                 warna: Warna.backgroundIjo,
                                                 icon:
                                                     Icons.check_circle_outline,
                                               );
 
-                                              Navigator.pop(context);
-                                            } catch (e) {
-                                              setStateDialog(() {
-                                                isUpdating = false;
-                                              });
-
+                                              dialogClosed = true;
+                                              if (context.mounted) {
+                                                Navigator.pop(context);
+                                              }
+                                              if (screenContext.mounted) {
+                                                Navigator.pop(
+                                                  screenContext,
+                                                  newPhone,
+                                                );
+                                              }
+                                            } on ApiException catch (e) {
+                                              if (!mounted) return;
+                                              CustomSnackbar.show(
+                                                e.message,
+                                                tinggi: 100,
+                                                warna: Colors.red,
+                                                icon: Icons.error_outline,
+                                              );
+                                            } catch (_) {
+                                              if (!mounted) return;
                                               CustomSnackbar.show(
                                                 'Gagal memperbarui nomor telepon. Coba lagi.',
                                                 tinggi: 100,
                                                 warna: Colors.red,
                                                 icon: Icons.error_outline,
                                               );
+                                            } finally {
+                                              // Cabut sesi sementara agar pengguna
+                                              // tetap berada di halaman login dan
+                                              // masuk kembali memakai nomor baru.
+                                              await endTemporarySession();
+
+                                              if (!dialogClosed && mounted) {
+                                                setStateDialog(() {
+                                                  isUpdating = false;
+                                                });
+                                              }
                                             }
                                           }
                                           : null,

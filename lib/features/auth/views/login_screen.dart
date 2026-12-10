@@ -721,13 +721,18 @@ class _LoginPageState extends State<LoginPage> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               TextButton(
-                onPressed: () {
-                  Navigator.push(
+                onPressed: () async {
+                  final newPhone = await Navigator.push<String>(
                     context,
                     MaterialPageRoute(
                       builder: (_) => const GantiNomorScreen(),
                     ),
                   );
+                  if (!mounted || newPhone == null || newPhone.isEmpty) {
+                    return;
+                  }
+                  // Bantu pengguna langsung masuk memakai nomor terbaru.
+                  nomorController.text = newPhone;
                 },
                 child: Text(
                   'Ganti Nomor?',

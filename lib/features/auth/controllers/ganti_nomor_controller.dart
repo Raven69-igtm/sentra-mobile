@@ -1,3 +1,4 @@
+import 'package:sentra/core/network/api_exception.dart';
 import 'package:sentra/features/auth/repositories/ganti_nomor_repository.dart';
 import 'package:flutter/material.dart';
 
@@ -12,26 +13,39 @@ class GantiNomorController extends ChangeNotifier {
   String get errorMessage => _errorMessage;
   String get successMessage => _successMessage;
 
-  // Fungsi untuk mengganti nomor telepon
-  Future<void> gantiNomor(String notelpLama, String notelpBaru,String answ) async {
+  // Fungsi untuk mengganti nomor telepon.
+  // Melempar ApiException bila server menolak, sehingga layar dapat
+  // menampilkan pesan error yang benar dan tidak menampilkan sukses palsu.
+  Future<void> gantiNomor(String notelpLama, String notelpBaru, String answ) async {
     _isLoading = true;
     notifyListeners();
 
-    final result = await _repository.gantiNomor(notelpLama, notelpBaru,answ);
+    try {
+      final result = await _repository.gantiNomor(notelpLama, notelpBaru, answ);
 
-    _isLoading = false;
-    notifyListeners();
+      if (result['error'] == true) {
+        throw ApiException(
+          message:
+              result['message']?.toString() ??
+              'Gagal memperbarui nomor telepon.',
+        );
+      }
 
-    if (result['error'] != null && result['error']) {
-      _errorMessage = result['message'];
-      _successMessage = '';
-    } else {
       _errorMessage = '';
       _successMessage =
-          'Nomor telepon berhasil diganti!';
+          result['message']?.toString() ?? 'Nomor telepon berhasil diganti!';
+    } on ApiException catch (e) {
+      _errorMessage = e.message;
+      _successMessage = '';
+      rethrow;
+    } catch (_) {
+      _errorMessage = 'Gagal memperbarui nomor telepon. Coba lagi.';
+      _successMessage = '';
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
     }
-
-    notifyListeners();
   }
 
   // Fungsi untuk permintaan OTP reset password (server-side)
